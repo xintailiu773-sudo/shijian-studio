@@ -1,0 +1,12 @@
+{
+  "name": "拾间 · 私人创作工作台",
+  "short_name": "拾间",
+  "description": "把偶然拾起，慢慢写成故事",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f1e8",
+  "theme_color": "#f5f1e8",
+  "icons": []
+}
