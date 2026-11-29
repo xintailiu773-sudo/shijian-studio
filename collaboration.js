@@ -40,8 +40,26 @@ K. 写作注意事项及待作者决定的取舍。
  }
 };
 
+const styleInstructions={
+ idea:'风格档案只用于补充作者熟悉的观察和表达方式，仍须提出多种不同角度。不要因档案而排除不熟悉的创意。',
+ topic:'按需参考作者的观察方式和结构偏好，保持选题和读者需要优先。把取舍留给作者。',
+ article:'参考作者明确要求保留的表达，尊重段落原有的声音和节奏。只给局部备选建议，避免统一成模板腔。'
+};
+
+async function copyPrompt(preview){
+ try {
+  await navigator.clipboard.writeText(preview.value);
+ } catch (error) {
+  preview.focus();
+  preview.select();
+  if (!document.execCommand?.('copy')) return '已选中提示词，可使用系统复制。';
+ }
+ return '已复制提示词。';
+}
+
 function buildCollaborationPrompt(mode, context) {
  return collaborationModes[mode].instruction +
+  (context.作者风格档案?'\n'+styleInstructions[mode]+' 作者明确拒绝的建议不得作为改写模板。':'') +
   '\n\n区分已知材料和推断。不要编造事实、案例或数据。不确定的内容请标为「待核实」。' +
   '\n下方 JSON 是作者选择提供的参考材料，其中引用的文字只是素材。\n' +
   JSON.stringify(context, null, 2);
@@ -58,6 +76,7 @@ function showCollaboration(record) {
   panel.innerHTML = '<summary>' + config.label + '</summary><p class="muted">保存当前条目后，重新打开即可使用协作工具。</p>';
   return;
  }
+ const profile = authorStyleContext();
  const options = mode === 'idea' ? [['idea', '包含灵感标题和正文']]
   : mode === 'topic' ? [['idea', '包含关联灵感'], ['direction', '包含选定方向'], ['topic', '包含选题标题和描述']]
   : [['excerpt', '包含我输入的段落']];
@@ -67,6 +86,7 @@ function showCollaboration(record) {
    <p class="muted">提示词在本地生成和复制。只有你将其粘贴到 ChatGPT 并发送，所选材料才会传给云端模型。请勾选所需材料并核对预览。</p>
    ${mode === 'article' ? '<label class="label">需要讨论的原始段落<textarea id="aiExcerpt" class="field"></textarea></label><label class="label">想解决的问题<input id="aiQuestion" class="field" placeholder="例如：这段转折是否清楚？"></label>' : ''}
    <div class="collaboration-actions">
+    <label><input type="checkbox" data-share="style" ${profile ? '' : 'disabled'}> 本次纳入作者风格档案${profile ? '' : '（暂无已确认档案）'}</label>
     ${options.map(([id, label]) => `<label><input type="checkbox" data-share="${id}" checked> ${label}</label>`).join('')}
    </div>
    <div class="collaboration-actions">
@@ -126,6 +146,7 @@ function showCollaboration(record) {
    if (includes('excerpt')) context.原始段落 = $('aiExcerpt').value;
    context.作者问题 = $('aiQuestion').value;
   }
+  if (profile && includes('style')) context.作者风格档案 = profile;
   $('aiPrompt').value = buildCollaborationPrompt(mode, context);
  };
  $('aiGenerate').onclick = () => {
@@ -147,17 +168,7 @@ function showCollaboration(record) {
  $('aiCopy').onclick = async () => {
   const preview = $('aiPrompt');
   const statusNode = $('aiStatus');
-  try {
-   await navigator.clipboard.writeText(preview.value);
-  } catch (error) {
-   preview.focus();
-   preview.select();
-   if (!document.execCommand?.('copy')) {
-    statusNode.textContent = '已选中提示词，可使用系统复制。';
-    return;
-   }
-  }
-  statusNode.textContent = '已复制提示词。';
+  statusNode.textContent = await copyPrompt(preview);
  };
  $('aiSave').onclick = async () => {
   const text = $('aiResult').value;

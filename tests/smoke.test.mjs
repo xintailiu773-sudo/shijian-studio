@@ -10,7 +10,8 @@ const html = readFileSync(join(root, '..', 'index.html'), 'utf8');
 const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
 assert.ok(scriptMatch, 'index.html should contain the application script');
 const collaboration = readFileSync(join(root, '..', 'collaboration.js'), 'utf8');
-const script = scriptMatch[1] + '\n' + collaboration;
+const authorStyle = readFileSync(join(root, '..', 'author-style.js'), 'utf8');
+const script = [scriptMatch[1], collaboration, authorStyle].join('\n');
 const staticMarkup = html.split('<script>')[0];
 const ids = [...staticMarkup.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
 const selectors = [...script.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]);
@@ -55,4 +56,6 @@ test('manual collaboration is loaded and included in the offline shell', () => {
   const worker = readFileSync(join(root, '..', 'sw.js'), 'utf8');
   assert.match(staticMarkup, /<script src="\.\/collaboration\.js"><\/script>/);
   assert.match(worker, /'\.\/collaboration\.js'/);
+  assert.match(staticMarkup, /<script src="\.\/author-style\.js"><\/script>/);
+  assert.match(worker, /'\.\/author-style\.js'/);
 });

@@ -20,6 +20,8 @@ class AppHandler(BaseHTTPRequestHandler):
             "/": ("index.html", "text/html; charset=utf-8"),
             "/index.html": ("index.html", "text/html; charset=utf-8"),
             "/collaboration.js": ("collaboration.js", "application/javascript"),
+            "/author-style.js": ("author-style.js", "application/javascript"),
+            "/assets/writing-desk.webp": ("assets/writing-desk.webp", "image/webp"),
             "/sw.js": ("sw.js", "application/javascript"),
             "/manifest.json": ("manifest.json", "application/json"),
         }
@@ -914,6 +916,209 @@ class EditorRegression(unittest.TestCase):
         expect(self.el("#backupSummary")).to_contain_text("冲突 1")
         expect(self.el("#backupConfirm")).to_be_disabled()
         self.assertEqual(self.snapshot(), expected)
+
+    def style_versions(self, account="default"):
+        row = next(item for item in self.snapshot()["accounts"] if item["id"] == account)
+        return row.get("authorStyleVersions", [])
+
+    def test_author_style_empty_edit_analysis_and_restore(self):
+        self.start()
+        self.create_record("articles", {"title": "虚构旧巷", "body": "巷口下雨。\n有人收起一把伞。"})
+        self.create_record("articles", {"title": "虚构河岸", "body": "河水只响了一声。\n脚步沿着石板走远。"})
+        originals = self.snapshot()["records"]
+        self.nav("author-style")
+        self.assertEqual(self.style_versions(), [])
+        expect(self.el('[data-style-field="traits"]')).to_have_value("")
+        self.el('[data-style-field="traits"]').fill("原档案：先写动作")
+        self.el("#styleSave").click()
+        expect(self.el("#styleStatus")).to_have_text("新档案版本已保存。")
+        original_version = self.style_versions()[0]
+        ids = {item["title"]: item["id"] for item in originals}
+        self.el("#styleArticle").select_option(ids["虚构旧巷"])
+        self.el("#styleLikes").fill("满意：原样留下当事人的动作")
+        self.el("#styleDislikes").fill("不满意：结尾太直白")
+        self.el("#styleAddSample").click()
+        expect(self.el("#styleStatus")).to_contain_text("样本已保存")
+        self.el("#styleArticle").select_option(ids["虚构河岸"])
+        self.el("#styleScope").select_option("excerpt")
+        self.el("#styleExcerpt").fill("脚步沿着石板走远。")
+        self.el("#styleAddSample").click()
+        expect(self.el('#styleSamples [data-style-share="sample"]')).to_have_count(2)
+
+        self.el("#styleGenerate").click()
+        expect(self.el("#styleStatus")).to_contain_text("先勾选")
+        expect(self.el("#stylePromptBox")).to_be_hidden()
+        for checkbox in self.el('#styleSamples [data-style-share="sample"]').all():
+            checkbox.check()
+        self.el("#styleGenerate").click()
+        prompt = self.el("#stylePrompt").input_value()
+        for text in ("巷口下雨。", "脚步沿着石板走远。", "结尾太直白", "跨作品", "单篇", "分析说明"):
+            self.assertIn(text, prompt)
+        self.assertNotIn("河水只响了一声。", prompt)
+        self.assertNotIn("原档案：先写动作", prompt)
+        self.el("#styleShareCurrent").check()
+        expect(self.el("#stylePromptBox")).to_be_hidden()
+        self.el("#styleGenerate").click()
+        self.assertIn("原档案：先写动作", self.el("#stylePrompt").input_value())
+        self.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        self.el("#styleCopy").click()
+        self.assertEqual(self.page.evaluate("navigator.clipboard.readText()"),
+                         self.el("#stylePrompt").input_value())
+
+        proposal = {"fields": {**original_version["fields"], "traits": "新建议：保留短句"},
+                    "analysisNote": "虚构证据只用于此次验收"}
+        self.el("#styleAnalysisInput").fill("不是 JSON")
+        self.el("#styleLoadAnalysis").click()
+        expect(self.el("#styleStatus")).to_contain_text("无法读取")
+        self.assertEqual(len(self.style_versions()), 1)
+        self.el("#styleAnalysisInput").fill(" ```json\n" + json.dumps(proposal) + "\n```")
+        self.el("#styleLoadAnalysis").click()
+        expect(self.el('[data-style-field="traits"]')).to_have_value("新建议：保留短句")
+        self.assertEqual(len(self.style_versions()), 1)
+        self.el('[data-style-field="rhythm"]').fill("作者确认：段间留白")
+        self.el("#styleSave").click()
+        expect(self.el("#styleStatus")).to_have_text("新档案版本已保存。")
+        expect(self.el("#styleVersions option")).to_have_count(3)
+        self.assertEqual(self.style_versions()[-1]["analysisNote"], proposal["analysisNote"])
+        self.assertEqual(self.style_versions()[-1]["fields"]["rhythm"], "作者确认：段间留白")
+
+        self.el("#styleVersions").select_option(original_version["id"])
+        expect(self.el("#styleVersionPreview")).to_be_visible()
+        self.assertIn("原档案：先写动作", self.el("#styleVersionPreview").input_value())
+        self.page.once("dialog", lambda dialog: dialog.accept())
+        self.el("#styleRestore").click()
+        expect(self.el("#styleStatus")).to_contain_text("旧档案已恢复")
+        self.assertEqual(len(self.style_versions()), 3)
+        self.assertEqual(self.style_versions()[-1]["fields"], original_version["fields"])
+        # Remove the whole-article snapshot and retain the other source.
+        sample = next(row for row in self.snapshot()["records"] if row["id"] == ids["虚构旧巷"])["styleSamples"][0]
+        self.page.once("dialog", lambda dialog: dialog.accept())
+        self.el(f'[data-style-remove="{sample["id"]}"]').click()
+        expect(self.el("#styleStatus")).to_have_text("样本已移除。")
+        current = self.snapshot()["records"]
+        self.assertEqual({row["id"]: row["body"] for row in current}, {row["id"]: row["body"] for row in originals})
+        self.assertEqual(sum(len(row["styleSamples"]) for row in current), 1)
+        self.page.reload()
+        self.nav("author-style")
+        expect(self.el('[data-style-field="traits"]')).to_have_value("原档案：先写动作")
+        expect(self.el('#styleSamples [data-style-share="sample"]')).to_have_count(1)
+
+    def test_author_style_pending_feedback_and_opt_in_all_flows(self):
+        self.start()
+        self.create_record("ideas", {"title": "虚构灵感", "body": "窗外灯亮了。"})
+        self.create_record("topics", {"title": "虚构主题", "angle": "灯与窗"})
+        self.create_record("articles", {"title": "虚构成稿", "body": "灯照到半扇窗。"})
+        article = next(row for row in self.snapshot()["records"] if row["type"] == "article")
+        self.nav("author-style")
+        self.el('[data-style-field="preserve"]').fill("私有档案：保留短停顿")
+        self.el("#styleSave").click()
+        expect(self.el("#styleStatus")).to_have_text("新档案版本已保存。")
+        self.el("#styleFeedbackArticle").select_option(article["id"])
+        self.el("#styleAccepted").fill("采纳：删去解释")
+        self.el("#styleRejected").fill("拒绝：加一句格言")
+        self.el("#styleChanges").fill("最终把结尾停在窗框上")
+        self.el("#styleKeep").fill("留下不完整的光线")
+        self.el("#styleAddFeedback").click()
+        expect(self.el("#stylePending")).to_contain_text("待确认")
+        self.assertEqual(len(self.style_versions()), 1)
+        self.assertEqual(self.style_versions()[-1]["decisions"], [])
+        self.el('#stylePending [data-style-share="feedback"]').check()
+        self.el("#styleSave").click()
+        expect(self.el("#stylePending")).to_contain_text("已确认")
+        self.assertEqual(len(self.style_versions()), 2)
+        latest = self.style_versions()[-1]
+        self.assertEqual(latest["decisions"][0]["rejected"], "拒绝：加一句格言")
+        current_article = next(row for row in self.snapshot()["records"] if row["id"] == article["id"])
+        self.assertEqual(current_article["styleFeedback"][0]["confirmedAt"], latest["savedAt"])
+        self.assertEqual(current_article["body"], article["body"])
+
+        for page, rule in (("ideas", "不要因档案而排除"), ("topics", "读者需要优先"), ("articles", "避免统一成模板腔")):
+            self.collaboration_editor(page)
+            if page == "articles":
+                self.el("#aiExcerpt").fill("灯照到半扇窗。")
+                self.el("#aiQuestion").fill("保留停顿吗？")
+            share = self.el('[data-share="style"]')
+            expect(share).not_to_be_checked()
+            self.el("#aiGenerate").click()
+            content = self.el("#aiPrompt").input_value()
+            self.assertNotIn("私有档案", content)
+            self.assertNotIn("加一句格言", content)
+            share.check()
+            content = self.el("#aiPrompt").input_value()
+            for text in ("私有档案", "拒绝：加一句格言", rule):
+                self.assertIn(text, content)
+            share.uncheck()
+            self.assertNotIn("私有档案", self.el("#aiPrompt").input_value())
+            self.close_draft()
+
+    def test_author_style_account_and_backup_roundtrip(self):
+        self.start()
+        account_a = self.create_account("虚构作者甲")
+        self.create_record("ideas", {"title": "甲的虚构灵感", "body": "甲看到河边的芦苇。"})
+        self.create_record("articles", {"title": "甲的虚构作品", "body": "芦苇离水很近。"})
+        article = next(row for row in self.snapshot()["records"] if row["type"] == "article")
+        self.nav("author-style")
+        self.el('[data-style-field="traits"]').fill("甲专有档案")
+        self.el("#styleSave").click()
+        expect(self.el("#styleStatus")).to_contain_text("新档案版本")
+        self.el("#styleArticle").select_option(article["id"])
+        self.el("#styleAddSample").click()
+        expect(self.el("#styleStatus")).to_contain_text("样本已保存")
+        self.el("#styleFeedbackArticle").select_option(article["id"])
+        self.el("#styleKeep").fill("甲待确认的表达观察")
+        self.el("#styleAddFeedback").click()
+        expect(self.el("#stylePending")).to_contain_text("待确认")
+        self.el('#styleSamples [data-style-share="sample"]').check()
+        self.el("#styleGenerate").click()
+        self.assertIn("芦苇", self.el("#stylePrompt").input_value())
+        self.create_account("虚构作者乙")
+        self.create_record("ideas", {"title": "乙的虚构灵感", "body": "乙看到窗边的叶子。"})
+        self.nav("author-style")
+        expect(self.el('[data-style-field="traits"]')).to_have_value("")
+        expect(self.el("#styleSamples")).to_contain_text("暂无样本")
+        expect(self.el("#stylePrompt")).to_have_value("")
+        expect(self.el("#styleArticle option")).to_have_count(1)
+        self.collaboration_editor("ideas")
+        expect(self.el('[data-share="style"]')).to_be_disabled()
+        self.el("#aiGenerate").click()
+        self.assertNotIn("甲", self.el("#aiPrompt").input_value())
+        self.close_draft()
+        self.nav("library")
+        with self.page.expect_download() as download:
+            self.el("#exportData").click()
+        data = json.loads(Path(download.value.path()).read_text())
+        source = next(row for row in data["accounts"] if row["id"] == account_a)
+        self.assertEqual(source["authorStyleVersions"][0]["fields"]["traits"], "甲专有档案")
+        self.assertIn("styleSamples", next(row for row in data["records"] if row["id"] == article["id"]))
+
+        target_context = self.browser.new_context()
+        self.addCleanup(target_context.close)
+        target = target_context.new_page()
+        target.goto(self.url)
+        expect(target.locator("#storageStatus")).to_have_text("本地数据库已就绪")
+        # Avoid the existing strict same-key check on a newly-created default account.
+        data["accounts"] = [row for row in data["accounts"] if row["id"] != "default"]
+        target.locator('[data-page="library"]').click()
+        target.locator("#importFile").set_input_files({
+            "name": "style-backup.json", "mimeType": "application/json", "buffer": json.dumps(data).encode()
+        })
+        target.locator("#backupConfirm").click()
+        expect(target.locator("#backupSummary")).to_contain_text("导入完成")
+        target.locator("#accountSelect").select_option(account_a)
+        target.locator('[data-page="author-style"]').click()
+        expect(target.locator('[data-style-field="traits"]')).to_have_value("甲专有档案")
+        expect(target.locator("#styleSamples")).to_contain_text("甲的虚构作品")
+        expect(target.locator("#stylePending")).to_contain_text("待确认")
+        self.assertEqual(source["authorStyleVersions"][-1]["decisions"], [])
+        self.assertEqual(target.evaluate("all()"), data["records"])
+        restored = target.evaluate("allAccounts()")
+        self.assertEqual(next(row for row in restored if row["id"] == account_a), source)
+
+        invalid = copy.deepcopy(data)
+        next(row for row in invalid["records"] if row["type"] == "idea")["styleSamples"] = []
+        self.select_backup(invalid)
+        expect(self.el("#backupReasons")).to_contain_text("风格资料 styleSamples 格式无效")
+        expect(self.el("#backupConfirm")).to_be_disabled()
 
     def test_v5_upgrade_preserves_old_drafts_history_and_ownership(self):
         self.page.goto(self.url+"/empty")

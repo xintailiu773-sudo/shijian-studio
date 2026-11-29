@@ -257,6 +257,19 @@ textarea.field {min-height: 160px; resize: vertical; line-height: 1.9}
   .panel {padding: 15px}
 }
 @media (prefers-reduced-motion: reduce) {*, *::before, *::after {transition: none !important}}
+.style-layout {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px}
+.style-field-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.style-layout textarea.field {min-height:79px}
+.style-layout #stylePrompt,.style-layout #styleVersionPreview {min-height:180px}
+.style-layout h3 {font-size:22px}
+.style-layout p {margin:0}
+.style-entry {border-top:1px solid var(--line);padding:9px 0}
+.style-entry summary {overflow-wrap:anywhere;color:var(--forest-dark)}
+.style-entry .collaboration-actions {margin-top:4px}
+.style-status {position:sticky;bottom:8px;background:var(--sheet);padding:8px 11px;border:1px solid var(--line)}
+.style-status:empty {display:none}
+@media (max-width:900px) {.style-layout {grid-template-columns:minmax(0,1fr)}}
+@media (max-width:460px) {.style-field-grid {grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
@@ -271,6 +284,7 @@ textarea.field {min-height: 160px; resize: vertical; line-height: 1.9}
   <button data-page="articles">文章工作室</button>
   <button data-page="library">素材图书馆</button>
   <button data-page="trash">文章回收站</button>
+  <button data-page="author-style">作者风格档案</button>
   <button data-page="accounts">账号管理</button>
  </nav>
  <div class="side-note">创作内容保存在此浏览器。<span id="storageStatus">正在检查本地存储…</span></div>
@@ -318,11 +332,71 @@ textarea.field {min-height: 160px; resize: vertical; line-height: 1.9}
  <section id="page-library" class="hidden"><div class="toolbar"><input id="materialSearch" class="field" placeholder="搜索素材名称、笔记或标签…"><button class="primary" id="newMaterial">＋ 收录素材</button></div><div id="materialList" class="list"></div><div class="panel" style="margin-top:22px"><h3>数据与备份</h3><p class="muted" style="line-height:1.8">所有记录保存在当前浏览器的本地数据库中。建议定期导出备份，并妥善保存到自己的 iCloud Drive 或其他位置。换设备时，可在另一台设备导入备份。</p><div class="toolbar"><button class="secondary" id="exportData">导出全部账号备份（JSON）</button><button class="secondary" id="importData">导入备份</button><button class="secondary" id="exportMarkdown">导出文章（Markdown）</button><input type="file" id="importFile" accept="application/json" class="hidden"></div><section id="backupPreview" class="panel hidden" aria-label="导入预览"><h3>导入预览</h3><p id="backupTotals"></p><p id="backupSummary" aria-live="polite"></p><p id="backupReasons" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></p><div class="toolbar"><button class="primary" id="backupConfirm" disabled>确认导入</button><button class="secondary" id="backupCancel">关闭预览</button></div></section><div class="muted" id="backupInfo" style="font-size:12px"></div></div></section>
  <section id="page-trash" class="hidden"><div class="panel"><p class="muted">恢复文章可以找回原有草稿和创作历史。永久删除会一并清除这些记录，且无法撤销。</p><div id="trashList" class="list"></div></div></section>
  <section id="page-accounts" class="hidden"><div class="panel"><div class="panel-head"><h3>你的创作空间</h3><span class="muted" style="font-size:12px">彼此独立，互不混淆</span></div><p class="muted" style="line-height:1.8;margin:0">每个账号拥有独立的灵感、选题、文章和素材。切换账号只改变当前视图，不会移动或删除任何内容。暂时不提供删除账号，避免误删作品。</p></div><form id="accountForm" class="panel hidden"><div class="panel-head"><h3 id="accountFormTitle">新建账号</h3><button type="button" class="secondary" id="cancelAccountForm">取消</button></div><div class="form-row"><label class="label">账号名称<input class="field" id="accountName" maxlength="40" required placeholder="例如：人物观察 / 短篇系列"></label><div class="form-actions" style="align-items:end"><button type="submit" class="primary">保存账号</button></div></div><input type="hidden" id="accountId"></form><div class="toolbar"><button class="primary" id="newAccount">＋ 新建账号</button></div><div id="accountList" class="list"></div></section>
+ <section id="page-author-style" class="hidden">
+  <p class="muted">只由你选取作品、记录偏好和确认更新。档案保存在当前创作空间。</p>
+  <div class="style-layout">
+   <div class="form">
+    <section class="panel form" aria-labelledby="styleProfileHeading">
+     <h3 id="styleProfileHeading">当前档案</h3>
+     <div id="styleFields" class="style-field-grid"></div>
+     <details class="version-box"><summary>分析说明</summary><label class="label">证据、暂定项与更新理由<textarea class="field" id="styleAnalysisNote"></textarea></label></details>
+     <button class="primary" type="button" id="styleSave">确认并保存为新版本</button>
+    </section>
+    <section class="panel form" aria-labelledby="styleHistoryHeading">
+     <h3 id="styleHistoryHeading">档案版本</h3>
+     <label class="label">查看历史<select class="field" id="styleVersions"></select></label>
+     <div id="styleVersionBox" class="form hidden">
+      <label class="label">版本预览<textarea id="styleVersionPreview" class="field" readonly></textarea></label>
+      <button class="secondary" type="button" id="styleRestore" disabled>恢复为新版本</button>
+     </div>
+    </section>
+   </div>
+   <div class="form">
+    <section class="panel form" aria-labelledby="styleSampleHeading">
+     <h3 id="styleSampleHeading">作品样本</h3>
+     <label class="label">来源文章<select class="field" id="styleArticle"></select></label>
+     <label class="label">取样范围<select class="field" id="styleScope"><option value="full">整篇</option><option value="excerpt">部分段落</option></select></label>
+     <label class="label hidden" id="styleExcerptBox">段落原文<textarea class="field" id="styleExcerpt" placeholder="保留想分析的连续段落"></textarea></label>
+     <label class="label">满意的地方<textarea class="field" id="styleLikes"></textarea></label>
+     <label class="label">不满意的地方<textarea class="field" id="styleDislikes"></textarea></label>
+     <button class="secondary" type="button" id="styleAddSample">添加样本</button>
+     <div id="styleSamples"></div>
+    </section>
+    <section class="panel form" aria-labelledby="styleFeedbackHeading">
+     <h3 id="styleFeedbackHeading">作品反馈与待确认区</h3>
+     <p class="muted">勾选要纳入的反馈，再确认保存新版本，才会写入风格档案。</p>
+     <label class="label">作品<select class="field" id="styleFeedbackArticle"></select></label>
+     <div class="style-field-grid">
+      <label class="label">采纳的建议<textarea class="field" id="styleAccepted"></textarea></label>
+      <label class="label">拒绝的建议<textarea class="field" id="styleRejected"></textarea></label>
+      <label class="label">最终修改<textarea class="field" id="styleChanges"></textarea></label>
+      <label class="label">值得保留的表达<textarea class="field" id="styleKeep"></textarea></label>
+     </div>
+     <button class="secondary" type="button" id="styleAddFeedback">记录待确认反馈</button>
+     <div id="stylePending"></div>
+    </section>
+    <section class="panel form" aria-labelledby="styleAnalysisHeading">
+     <h3 id="styleAnalysisHeading">风格分析与更新建议</h3>
+     <p class="muted">勾选作品样本后生成完整提示词。只有你把它粘贴到 ChatGPT 并发送，选中的资料才会离开浏览器。</p>
+     <label><input type="checkbox" id="styleShareCurrent"> 同时纳入当前已确认档案</label>
+     <button class="secondary" type="button" id="styleGenerate">生成风格分析提示词</button>
+     <div class="form hidden" id="stylePromptBox">
+      <label class="label">完整提示词预览<textarea class="field" id="stylePrompt" readonly></textarea></label>
+      <button type="button" class="secondary" id="styleCopy">确认预览并复制</button>
+     </div>
+     <label class="label">粘贴分析结果<textarea class="field" id="styleAnalysisInput" placeholder="粘贴 ChatGPT 返回的 JSON"></textarea></label>
+     <button class="secondary" type="button" id="styleLoadAnalysis">载入建议供审阅</button>
+    </section>
+   </div>
+  </div>
+  <p role="status" id="styleStatus" class="meta style-status"></p>
+ </section>
 </main>
 </div>
 <div class="modal" id="modal"><div class="dialog" id="dialog"><div class="dialog-head"><h3 id="modalTitle">记录灵感</h3><button class="close" id="closeModal" aria-label="关闭">×</button></div><div class="meta" id="autosaveStatus" aria-live="polite">输入内容后自动保存在此设备</div><details id="collaborationPanel" class="version-box hidden" style="margin:10px 0 16px"></details><form id="editForm" class="form"><div id="formFields"></div><div class="form-actions"><button type="button" class="secondary danger hidden" id="deleteItem">删除</button><div style="margin-left:auto;display:flex;gap:8px"><button type="button" class="secondary" id="cancelEdit">暂存并关闭</button><button type="submit" class="primary">保存</button></div></div></form></div></div>
 <div class="toast" id="toast"></div>
 <script src="./collaboration.js"></script>
+<script src="./author-style.js"></script>
 <script>
 const DB_NAME='shijian-local-v1', DB_VERSION=6, STORE='records', DRAFTS='drafts', VERSIONS='versions', EVENTS='events', ACCOUNTS='accounts';
 let db, currentAccountId='default', accounts=[], records=[], recordRequest=0, recordsReady=Promise.resolve();
@@ -443,9 +517,11 @@ function openAccountForm(id){
 }
 async function switchAccount(id){
  if(id===currentAccountId||!accounts.some(a=>a.id===id))return;
+ if(styleEditorDirty()&&!confirm('切换账号会放弃风格档案中的未保存输入，继续吗？')){$('accountSelect').value=currentAccountId;return}
  if(draftKey){
   if(!await closeEditor()){$('accountSelect').value=currentAccountId;return}
  }else resetEditor();
+ resetAuthorStyle();
  currentAccountId=id;
  records=[];
  $('randomBox').textContent='你的旧灵感会在这里偶尔重新出现。';
@@ -469,7 +545,7 @@ const q=$('ideaSearch').value.toLowerCase(),f=$('ideaFilter').value;$('ideaList'
 const tq=$('topicSearch').value.toLowerCase(),tf=$('topicFilter').value;$('topicList').innerHTML=topics.filter(x=>(!tf||x.status===tf)&&(!tq||(x.title+x.angle+x.hook+x.tags+x.project).toLowerCase().includes(tq))).map(card).join('')||'<div class="empty">选题不必一开始就成熟。先收下一个问题、一个角度，慢慢让它长出来。</div>';
 const aq=$('articleSearch').value.toLowerCase(),af=$('articleFilter').value;$('articleList').innerHTML=arts.filter(x=>(!af||x.status===af)&&(!aq||(x.title+x.body+x.tags).toLowerCase().includes(aq))).map(card).join('')||'<div class="empty">还没有文章。可以从灵感里发展，也可以直接新建。</div>';
 const mq=$('materialSearch').value.toLowerCase();$('materialList').innerHTML=mats.filter(x=>!mq||(x.title+x.note+x.tags).toLowerCase().includes(mq)).map(card).join('')||'<div class="empty">把读到的句子、看到的画面、遇见的人，慢慢收进来。</div>';
-renderCalendar();renderTrash();$('storageStatus').textContent='本地数据库已就绪';$('backupInfo').textContent='最近备份建议：每次集中写作后导出一次。';}
+renderCalendar();renderTrash();renderAuthorStyle();$('storageStatus').textContent='本地数据库已就绪';$('backupInfo').textContent='最近备份建议：每次集中写作后导出一次。';}
 function go(page){
  const app=document.querySelector('.app');
  app.dataset.currentPage=page;
@@ -477,7 +553,7 @@ function go(page){
   const active=button.dataset.page===page;
   button.classList.toggle('active',active);
   if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
- });['home','ideas','topics','calendar','articles','library','accounts','trash'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==page));const titles={home:'今天，拾起一点什么',ideas:'灵感收集',topics:'选题策划室',calendar:'创作日历',articles:'文章工作室',library:'素材图书馆',accounts:'账号管理',trash:'文章回收站'};$('pageTitle').textContent=titles[page];$('quickAdd').style.display=['accounts','trash'].includes(page)?'none':'';$('quickAdd').textContent=page==='articles'||page==='calendar'?'＋ 新建文章':page==='library'?'＋ 收录素材':page==='topics'?'＋ 新建选题':'＋ 新建灵感';$('quickAdd').onclick=()=>openEditor(page==='articles'||page==='calendar'?'article':page==='library'?'material':page==='topics'?'topic':'idea')}
+ });['home','ideas','topics','calendar','articles','library','accounts','trash','author-style'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==page));const titles={home:'今天，拾起一点什么',ideas:'灵感收集',topics:'选题策划室',calendar:'创作日历',articles:'文章工作室',library:'素材图书馆',accounts:'账号管理',trash:'文章回收站','author-style':'作者风格档案'};$('pageTitle').textContent=titles[page];if(page==='author-style')renderAuthorStyle();$('quickAdd').style.display=['accounts','trash','author-style'].includes(page)?'none':'';$('quickAdd').textContent=page==='articles'||page==='calendar'?'＋ 新建文章':page==='library'?'＋ 收录素材':page==='topics'?'＋ 新建选题':'＋ 新建灵感';$('quickAdd').onclick=()=>openEditor(page==='articles'||page==='calendar'?'article':page==='library'?'material':page==='topics'?'topic':'idea')}
 window.addEventListener('focus',()=>{if(db)refreshRecords().catch(()=>{})});
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{go(b.dataset.page);if(b.dataset.page==='trash'&&db)refreshRecords().catch(()=>toast('无法刷新回收站'))});document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 async function openEditor(type,id){
@@ -554,7 +630,7 @@ async function autosaveDraft(event){
   $('autosaveStatus').textContent='草稿已自动保存在此设备';
  }catch(e){if(revision===draftRevision)$('autosaveStatus').textContent='自动保存失败，请重试或复制当前文字'}
 }
-window.addEventListener('beforeunload',e=>{if(draftDirty||hasUnsavedCollaboration()){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(draftDirty||hasUnsavedCollaboration()||styleEditorDirty()){e.preventDefault();e.returnValue=''}});
 function resetEditor(){
  ++editorRequest;++draftRevision;
  document.querySelector('.app').inert=false;
@@ -580,7 +656,7 @@ function closeEditor(){
 }
 $('newIdea').onclick=()=>openEditor('idea');$('newTopic').onclick=()=>openEditor('topic');$('newArticle').onclick=()=>openEditor('article');$('newMaterial').onclick=()=>openEditor('material');$('quickAdd').onclick=()=>openEditor('idea');$('closeModal').onclick=$('cancelEdit').onclick=closeEditor;
 $('manageAccounts').onclick=()=>go('accounts');$('accountSelect').onchange=()=>switchAccount($('accountSelect').value);$('newAccount').onclick=()=>openAccountForm();$('cancelAccountForm').onclick=()=>{$('accountForm').classList.add('hidden')};
-$('accountForm').onsubmit=async e=>{e.preventDefault();const id=$('accountId').value,name=$('accountName').value.trim();if(!name)return;if(accounts.some(a=>a.id!==id&&(a.name||'').toLowerCase()===name.toLowerCase())){alert('这个账号名称已经存在，请换一个名称。');return}const old=accounts.find(a=>a.id===id);await putAccount({...old,id:id||uid(),name,createdAt:old?.createdAt||new Date().toISOString(),isDefault:old?.isDefault||false});accounts=await allAccounts();$('accountForm').classList.add('hidden');render();toast(old?'账号名称已更新':'已创建新的创作空间')};
+$('accountForm').onsubmit=async e=>{e.preventDefault();const id=$('accountId').value,name=$('accountName').value.trim();if(!name)return;if(accounts.some(a=>a.id!==id&&(a.name||'').toLowerCase()===name.toLowerCase())){alert('这个账号名称已经存在，请换一个名称。');return}const old=accounts.find(a=>a.id===id);if(old)await writeStores([ACCOUNTS],tx=>styleRow(tx,ACCOUNTS,id,row=>row?.id===id,(row,store)=>store.put({...row,name})));else await putAccount({id:uid(),name,createdAt:new Date().toISOString(),isDefault:false});accounts=await allAccounts();$('accountForm').classList.add('hidden');render();toast(old?'账号名称已更新':'已创建新的创作空间')};
 document.addEventListener('click',e=>{const sw=e.target.closest('[data-account-switch]');if(sw)switchAccount(sw.dataset.accountSwitch);const rn=e.target.closest('[data-account-rename]');if(rn)openAccountForm(rn.dataset.accountRename)});
 function articleEvent(old,item){
  let ev=null;
@@ -815,7 +891,20 @@ async function createTopicFromIdea(id,direction=''){
 }
 async function createArticleFromTopic(id){const topic=records.find(r=>r.id===id&&r.type==='topic');if(!topic)return;if(!await openEditor('article'))return;$('editForm').elements.title.value=topic.title||'';$('editForm').elements.category.value=topic.project||'';$('editForm').elements.tags.value=topic.tags||'';$('editForm').elements.topicId.value=topic.id;$('editForm').elements.publishDate.value=topic.plannedDate||'';$('editForm').elements.body.value=[topic.angle?'核心切入点：\n'+topic.angle:'',topic.hook?'标题与开头钩子：\n'+topic.hook:''].filter(Boolean).join('\n\n');document.querySelectorAll('#linkedIdeas input[name="linkedIdeaIds"]').forEach(c=>c.checked=(topic.linkedIdeaIds||[]).includes(c.value));updateArticleStats();autosaveDraft();toast('选题已带入文章工作室，保存后建立关联')}
 $('randomIdea').onclick=()=>{const xs=accountRecords().filter(x=>x.type==='idea');if(!xs.length){$('randomBox').textContent='还没有灵感可供翻阅。';return}const x=xs[Math.floor(Math.random()*xs.length)];$('randomBox').innerHTML='<strong>'+esc(x.title)+'</strong><p style="white-space:pre-wrap;line-height:1.8">'+esc(x.body||'')+'</p><div class="meta">'+fmt(x.updatedAt)+'</div>'};
-$('exportData').onclick=async()=>{const [records,drafts,versions,events]=await Promise.all([all(),allDrafts(),allVersions(),allEvents()]);const blob=new Blob([JSON.stringify({app:'拾间',version:5,exportedAt:new Date().toISOString(),accounts,records,drafts,versions,events},null,2)],{type:'application/json'});download(blob,'shijian-backup-'+new Date().toISOString().slice(0,10)+'.json');toast('完整备份文件已生成')};
+$('exportData').onclick=async()=>{
+ try{
+  const tx=db.transaction(backupTables,'readonly');
+  const [accounts,records,drafts,versions,events]=await Promise.all(backupTables.map(table=>new Promise((resolve,reject)=>{
+   const request=tx.objectStore(table).getAll();
+   request.onsuccess=()=>resolve(request.result);
+   request.onerror=()=>reject(request.error);
+  })));
+  const data={app:'拾间',version:5,exportedAt:new Date().toISOString(),accounts,records,drafts,versions,events};
+  download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'shijian-backup-'+data.exportedAt.slice(0,10)+'.json');
+  toast('完整备份文件已生成');
+ }catch(error){toast('无法导出完整备份，请重试')}
+};
+
 $('exportMarkdown').onclick=()=>{const arts=activeRecords().filter(x=>x.type==='article');const text=arts.map(x=>'# '+x.title+'\n\n'+(x.body||'')+'\n\n---\n').join('\n');download(new Blob([text],{type:'text/markdown;charset=utf-8'}),'shijian-articles.md');toast('Markdown 文件已生成')};
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
 const backupTables=[ACCOUNTS,STORE,DRAFTS,VERSIONS,EVENTS];
@@ -850,6 +939,7 @@ function checkBackupRow(table,row,lookup){
  if(Object.hasOwn(row,'deletedAt')&&(table!==STORE||row.type!=='article'||!validId(row.deletedAt)||!Number.isFinite(Date.parse(row.deletedAt))))throw Error('deletedAt 必须是有效的文章删除时间');
  if(table===ACCOUNTS){
   validateCollaborationFields(table,row,row);
+  validateStyleBackup(table,row);
   if(!validId(row.name))throw Error('缺少账号名称');
   if(Object.hasOwn(row,'isDefault')&&typeof row.isDefault!=='boolean')throw Error('isDefault 必须为布尔值');
   return;
@@ -879,6 +969,7 @@ function checkBackupRow(table,row,lookup){
  }
  text(fields,['title','body','status','category','tags','project','angle','hook','note','source','publishPlatform','publishDate','publishUrl','plannedDate','topicId','articleId','detail']);
  validateCollaborationFields(table,row,fields);
+ validateStyleBackup(table,row,fields);
  if(table===STORE||table===EVENTS||table===VERSIONS){
   if(typeof row.title!=='string')throw Error('缺少标题 title');
  }
@@ -1034,6 +1125,7 @@ $('backupConfirm').onclick=async()=>{
  finally{$('backupCancel').disabled=false;$('importData').disabled=false}
 };
 async function init(){try{db=await openDB();accounts=await allAccounts();if(!accounts.some(a=>a.id==='default'))await putAccount({id:'default',name:'默认账号',createdAt:new Date().toISOString(),isDefault:true});accounts=await allAccounts();try{const saved=localStorage.getItem('shijian-current-account');currentAccountId=accounts.some(a=>a.id===saved)?saved:'default'}catch(e){currentAccountId='default'}await refreshRecords();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});}catch(e){$('storageStatus').textContent='本地数据库启动失败';alert('本地存储无法启动。请使用较新的浏览器，并检查隐私/无痕模式设置。')}}
+initAuthorStyle();
 init();
 </script>
 </body></html>
