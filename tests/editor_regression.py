@@ -311,6 +311,7 @@ class EditorRegression(unittest.TestCase):
         self.el("#accountSelect").select_option(a)
         self.article_with_history()
         self.field("body").fill("A 正在编辑的虚构草稿")
+        expect(self.el("#autosaveStatus")).to_contain_text("已自动保存")
         original = self.snapshot()["records"][0]
 
         # Simulate a pre-upgrade tab changing ownership. The safe importer now blocks this.
@@ -326,7 +327,11 @@ class EditorRegression(unittest.TestCase):
         expect(self.el("#autosaveStatus")).to_contain_text("保存失败")
         expect(self.field("body")).to_have_value("A 正在编辑的虚构草稿")
         self.assertEqual(self.snapshot()["records"][0]["accountId"], b)
-        self.close_draft()
+        # The draft already committed before ownership changed. A stale editor
+        # may not create or replace an editing draft for the moved article.
+        self.page.once("dialog", lambda dialog: dialog.accept())
+        self.page.reload()
+        expect(self.el("#storageStatus")).to_have_text("本地数据库已就绪")
         self.el("#accountSelect").select_option(b)
         self.edit_article()
         expect(self.field("body")).to_have_value("B 新导入的虚构正文")
@@ -511,6 +516,187 @@ class EditorRegression(unittest.TestCase):
         expect(self.el("#backupSummary")).to_contain_text("冲突 1")
         expect(self.el("#backupConfirm")).to_be_disabled()
         self.assertEqual(self.snapshot(), before)
+
+    def seed_trash(self):
+        self.start()
+        data = self.backup_fixture()
+        data["records"][2]["publishDate"] = self.page.evaluate("dateKey(new Date())")
+        data["records"].append({
+            "id": "other", "accountId": "qa", "type": "article", "title": "另一篇虚构文章",
+        })
+        for table in ("versions", "events"):
+            data[table].append({**data[table][0], "id": "other-"+table, "articleId": "other"})
+        data["drafts"].append({**data["drafts"][0], "key": "edit:article"})
+        self.select_backup(data)
+        self.confirm_backup()
+        self.el("#accountSelect").select_option("qa")
+        self.nav("articles")
+        expect(self.el("#articleList [data-edit='article']")).to_be_visible()
+
+    def trash_article(self):
+        self.nav("articles")
+        self.el("#articleList [data-edit='article']").click()
+        expect(self.el("#modal")).to_be_visible()
+        self.page.once("dialog", lambda dialog: dialog.accept())
+        self.el("#deleteItem").click()
+        expect(self.el("#modal")).to_be_hidden()
+        self.nav("trash")
+        expect(self.el("[data-trash-restore='article']")).to_be_visible()
+
+    def purge_article(self, accept=True):
+        decisions = iter([True, accept])
+        def handle(dialog):
+            if next(decisions):
+                dialog.accept()
+            else:
+                dialog.dismiss()
+        self.page.on("dialog", handle)
+        try:
+            self.el("[data-trash-purge='article']").click()
+        finally:
+            self.page.remove_listener("dialog", handle)
+
+    def test_trash_preserves_all_data_and_restore_reopens_draft(self):
+        self.seed_trash()
+        before = self.snapshot()
+        expect(self.el("#calendarGrid [data-edit='article']")).to_have_count(1)
+        self.trash_article()
+        deleted = self.snapshot()
+        article = next(row for row in deleted["records"] if row["id"] == "article")
+        self.assertTrue(article.pop("deletedAt"))
+        self.assertEqual(deleted, before)
+        expect(self.el("#articleList [data-edit='article']")).to_have_count(0)
+        expect(self.el("#recentArticles [data-edit='article']")).to_have_count(0)
+        expect(self.el("#calendarGrid [data-edit='article']")).to_have_count(0)
+        expect(self.el("#draftCount")).to_have_text("1")
+        expect(self.el("#trashList")).to_contain_text("虚构账号")
+        expect(self.el("#trashList")).to_contain_text("删除于")
+        self.el("#trashList summary").click()
+        expect(self.el("#trashList")).to_contain_text("虚构正文")
+        self.nav("articles")
+        self.el("#articleSearch").fill("虚构文章")
+        expect(self.el("#articleList [data-edit='article']")).to_have_count(0)
+        self.nav("trash")
+        self.el("#accountSelect").select_option("default")
+        expect(self.el("[data-trash-restore]")).to_have_count(0)
+        self.el("#accountSelect").select_option("qa")
+        self.el("[data-trash-restore='article']").click()
+        expect(self.el("#articleList [data-edit='article']")).to_have_count(1)
+        self.assertEqual(self.snapshot(), before)
+        self.nav("articles")
+        self.el("#articleList [data-edit='article']").click()
+        expect(self.field("body")).to_have_value("虚构草稿")
+        expect(self.field("topicId")).to_have_value("topic")
+        expect(self.el("[data-preview-version]")).to_have_count(1)
+        expect(self.el("#articleTimeline")).to_contain_text("虚构创建")
+
+    def test_purge_cancel_rollback_and_precise_cleanup(self):
+        self.seed_trash()
+        self.trash_article()
+        self.page.evaluate("""() => writeStores(['drafts','versions','events'],tx=>{
+          tx.objectStore('drafts').add({key:'edit:default:article',accountId:'default',type:'article'});
+          for(const name of ['versions','events'])
+            tx.objectStore(name).add({id:'foreign-'+name,accountId:'default',articleId:'article'});
+        })""")
+        before = self.snapshot()
+        self.purge_article(accept=False)
+        self.assertEqual(self.snapshot(), before)
+        self.page.evaluate("""() => {
+          const originalDelete=IDBObjectStore.prototype.delete;
+          IDBObjectStore.prototype.delete=function(...args){
+            const request=originalDelete.apply(this,args);
+            if(this.name==='events'&&window.abortPurge)request.onsuccess=()=>this.transaction.abort();
+            return request;
+          };
+          window.abortPurge=true;
+        }""")
+        self.purge_article()
+        expect(self.el("#toast")).to_contain_text("操作未完成")
+        self.assertEqual(self.snapshot(), before)
+        self.page.evaluate("window.abortPurge=false")
+        self.purge_article()
+        expect(self.el("#toast")).to_contain_text("已永久删除")
+        expected = copy.deepcopy(before)
+        expected["records"] = [row for row in expected["records"] if row["id"] != "article"]
+        next(row for row in expected["records"] if row["id"] == "topic").pop("articleId")
+        expected["drafts"] = [row for row in expected["drafts"] if row["accountId"] != "qa"]
+        for table in ("versions", "events"):
+            expected[table] = [row for row in expected[table]
+                               if (row["accountId"], row["articleId"]) != ("qa", "article")]
+        self.assertEqual(self.snapshot(), expected)
+        # Remove deliberately injected foreign invalid fixtures before validating the export.
+        self.page.evaluate("""() => writeStores(['drafts','versions','events'],tx=>{
+          tx.objectStore('drafts').delete('edit:default:article');
+          for(const name of ['versions','events'])tx.objectStore(name).delete('foreign-'+name);
+        })""")
+        self.nav("library")
+        with self.page.expect_download() as export:
+            self.el("#exportData").click()
+        self.select_backup(json.loads(Path(export.value.path()).read_text()))
+        expect(self.el("#backupSummary")).to_contain_text("冲突 0 · 无效 0")
+
+    def test_restore_leaves_topic_link_to_other_article_intact(self):
+        self.seed_trash()
+        self.trash_article()
+        self.page.evaluate("""() => writeStores(['records'],tx=>{
+          const store=tx.objectStore('records');
+          const request=store.get('topic');
+          request.onsuccess=()=>store.put({...request.result,articleId:'other'});
+        })""")
+        before = self.snapshot()
+        self.el("[data-trash-restore='article']").click()
+        expect(self.el("#toast")).to_contain_text("关联需要核对")
+        next(row for row in before["records"] if row["id"] == "article").pop("deletedAt")
+        self.assertEqual(self.snapshot(), before)
+
+    def test_trash_backup_roundtrip_and_stale_tab_cannot_purge_restored_article(self):
+        self.seed_trash()
+        self.trash_article()
+        self.nav("library")
+        with self.page.expect_download() as export:
+            self.el("#exportData").click()
+        data = json.loads(Path(export.value.path()).read_text())
+        # Match the default account under the existing strict backup conflict policy.
+        isolated = self.browser.new_context()
+        self.addCleanup(isolated.close)
+        other = isolated.new_page()
+        other.goto(self.url)
+        expect(other.locator("#storageStatus")).to_have_text("本地数据库已就绪")
+        data["accounts"] = [r for r in data["accounts"] if r["id"] != "default"]
+        other.locator('[data-page="library"]').click()
+        other.locator("#importFile").set_input_files({
+            "name": "trash.json", "mimeType": "application/json", "buffer": json.dumps(data).encode(),
+        })
+        other.locator("#backupConfirm").click()
+        expect(other.locator("#backupSummary")).to_contain_text("导入完成")
+        other.locator("#accountSelect").select_option("qa")
+        other.locator('[data-page="trash"]').click()
+        expect(other.locator("[data-trash-restore='article']")).to_be_visible()
+        actual = other.evaluate("""async () => {
+          const archived=await readStore(STORE,s=>s.get('article'));
+          return [archived.deletedAt,(await articleHistory(VERSIONS,'article','qa')).length,
+                  (await articleHistory(EVENTS,'article','qa')).length,
+                  (await getDraft('edit:qa:article','qa')).fields.body];
+        }""")
+        self.assertEqual(actual, [next(r for r in data["records"] if r["id"] == "article")["deletedAt"],
+                                  1, 1, "虚构草稿"])
+
+        self.nav("trash")
+        expect(self.el("[data-trash-purge='article']")).to_be_visible()
+        peer = self.context.new_page()
+        peer.goto(self.url)
+        peer.locator('[data-page="trash"]').click()
+        peer.locator("[data-trash-restore='article']").click()
+        expect(peer.locator("#toast")).to_contain_text("已恢复")
+        snapshot = self.snapshot()
+        # Invoke the stale tab action in place so focusing it does not refresh the list first.
+        self.page.on("dialog", lambda dialog: dialog.accept())
+        self.page.evaluate("""() => {
+          const article = records.find(row=>row.id==='article');
+          if(isTrashed(article))return changeTrash(article,true);
+        }""")
+        expect(self.el("#toast")).to_contain_text("操作未完成")
+        self.assertEqual(self.snapshot(), snapshot)
 
     def test_v5_upgrade_preserves_old_drafts_history_and_ownership(self):
         self.page.goto(self.url+"/empty")
