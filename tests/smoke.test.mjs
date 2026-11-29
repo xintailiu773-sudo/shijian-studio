@@ -23,9 +23,9 @@ test('static HTML element IDs are unique', () => {
   assert.deepEqual([...new Set(duplicates)], []);
 });
 
-test('every static JavaScript DOM selector has a matching HTML element', () => {
+test('every JavaScript DOM selector is declared in static markup or an editor template', () => {
   const idSet = new Set(ids);
-  const missing = [...new Set(selectors.filter((id) => !idSet.has(id)))];
+  const missing = [...new Set(selectors.filter((id) => !idSet.has(id) && !script.includes('id="' + id + '"')))];
   assert.deepEqual(missing, []);
 });
 
