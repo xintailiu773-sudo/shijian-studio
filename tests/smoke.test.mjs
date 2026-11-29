@@ -46,8 +46,6 @@ test('account isolation and calendar features are present', () => {
 
 test('full backup and restore cover accounts, records, drafts, versions, and events', () => {
   assert.match(script, /accounts,records,drafts,versions,events/);
-  assert.match(script, /if\(Array\.isArray\(data\.accounts\)\)/);
-  assert.match(script, /if\(Array\.isArray\(data\.drafts\)\)/);
-  assert.match(script, /if\(Array\.isArray\(data\.versions\)\)/);
-  assert.match(script, /if\(Array\.isArray\(data\.events\)\)/);
+  assert.match(script, /backupTables=\[ACCOUNTS,STORE,DRAFTS,VERSIONS,EVENTS\]/);
+  assert.match(script, /tx\.objectStore\(table\)\.add\(row\)/);
 });

@@ -1,4 +1,5 @@
 """Run with python tests/editor_regression.py -v. Requires Playwright and Chromium."""
+import copy
 import json
 import os
 import shutil
@@ -122,7 +123,7 @@ class EditorRegression(unittest.TestCase):
         return self.page.evaluate("""async () => {
           const open = indexedDB.open('shijian-local-v1');
           const database = await new Promise(resolve => open.onsuccess = () => resolve(open.result));
-          const names = ['records', 'drafts', 'versions', 'events'];
+          const names = ['accounts', 'records', 'drafts', 'versions', 'events'];
           const tx = database.transaction(names);
           const rows = await Promise.all(names.map(name => new Promise(resolve => {
             const query = tx.objectStore(name).getAll();
@@ -312,22 +313,15 @@ class EditorRegression(unittest.TestCase):
         self.field("body").fill("A 正在编辑的虚构草稿")
         original = self.snapshot()["records"][0]
 
-        # A local import in a second tab can reuse an id while the first editor is open.
+        # Simulate a pre-upgrade tab changing ownership. The safe importer now blocks this.
         peer = self.context.new_page()
         peer.goto(self.url)
-        peer.locator("#accountSelect").select_option(b)
-        peer.locator('[data-page="library"]').click()
-        peer.once("dialog", lambda dialog: dialog.accept())
-        data = {
-            "records": [{**original, "accountId": b, "body": "B 新导入的虚构正文"}],
-            "versions": [{"id": "imported-v", "articleId": original["id"],
-                          "body": "B 导入的旧版", "createdAt": "2025-02-01"}],
-        }
-        peer.locator("#importFile").set_input_files({
-            "name": "fixture.json", "mimeType": "application/json",
-            "buffer": json.dumps(data).encode(),
-        })
-        expect(peer.locator("#articleList")).to_contain_text("B 新导入的虚构正文")
+        expect(peer.locator("#storageStatus")).to_have_text("本地数据库已就绪")
+        peer.evaluate("""row => writeStores(['records','versions'],tx=>{
+          tx.objectStore('records').put(row);
+          tx.objectStore('versions').add({id:'imported-v',articleId:row.id,accountId:row.accountId,
+                                         body:'B 导入的旧版',createdAt:'2025-02-01'});
+        })""", {**original, "accountId": b, "body": "B 新导入的虚构正文"})
         self.el('#editForm [type="submit"]').click()
         expect(self.el("#autosaveStatus")).to_contain_text("保存失败")
         expect(self.field("body")).to_have_value("A 正在编辑的虚构草稿")
@@ -341,6 +335,182 @@ class EditorRegression(unittest.TestCase):
         self.el("details").filter(has=self.el("#versionList")).locator("summary").click()
         self.el("[data-preview-version]").click()
         expect(self.el("#previewBody")).to_have_text("B 导入的旧版")
+
+    def backup_fixture(self):
+        return {
+            "app": "拾间", "version": 5,
+            "accounts": [{"id": "qa", "name": "虚构账号"}],
+            "records": [
+                {"id": "idea", "accountId": "qa", "type": "idea", "title": "虚构灵感"},
+                {"id": "topic", "accountId": "qa", "type": "topic", "title": "虚构选题",
+                 "linkedIdeaIds": ["idea"], "articleId": "article"},
+                {"id": "article", "accountId": "qa", "type": "article", "title": "虚构文章",
+                 "body": "虚构正文", "topicId": "topic"},
+            ],
+            "drafts": [{"key": "edit:qa:article", "accountId": "qa", "type": "article",
+                        "fields": {"body": "虚构草稿", "topicId": "topic"}}],
+            "versions": [{"id": "v", "articleId": "article", "accountId": "qa", "title": "虚构旧稿",
+                          "body": "旧正文", "createdAt": "2026-01-01"}],
+            "events": [{"id": "e", "articleId": "article", "accountId": "qa",
+                        "title": "虚构创建", "createdAt": "2026-01-01"}],
+        }
+
+    def select_backup(self, data):
+        self.nav("library")
+        raw = data if isinstance(data, str) else json.dumps(data)
+        self.el("#importFile").set_input_files({
+            "name": "synthetic.json", "mimeType": "application/json", "buffer": raw.encode(),
+        })
+        expect(self.el("#backupSummary")).not_to_have_text("正在检查备份…")
+
+    def confirm_backup(self):
+        self.el("#backupConfirm").click()
+        expect(self.el("#backupSummary")).to_contain_text("导入完成")
+
+    def test_backup_roundtrip_and_duplicate_keys(self):
+        self.start()
+        data = self.backup_fixture()
+        before = self.snapshot()
+        self.select_backup(data)
+        expect(self.el("#backupSummary")).to_contain_text("可新增 7")
+        self.assertEqual(self.snapshot(), before)
+        self.el("#backupCancel").click()
+        self.assertEqual(self.snapshot(), before)
+        self.select_backup(data)
+        self.confirm_backup()
+        saved = self.snapshot()
+        for table, rows in data.items():
+            if table in saved:
+                for row in rows:
+                    self.assertIn(row, saved[table])
+        expect(self.el("#accountSelect")).to_have_value("default")
+        self.el("#accountSelect").select_option("qa")
+        self.edit_article()
+        expect(self.field("body")).to_have_value("虚构草稿")
+        expect(self.field("topicId")).to_have_value("topic")
+        expect(self.el("[data-preview-version]")).to_have_count(1)
+        expect(self.el("#articleTimeline")).to_contain_text("虚构创建")
+        self.close_draft()
+        self.nav("library")
+        with self.page.expect_download() as download:
+            self.el("#exportData").click()
+        self.select_backup(json.loads(Path(download.value.path()).read_text()))
+        expect(self.el("#backupSummary")).to_contain_text("可新增 0 · 重复 8")
+        self.confirm_backup()
+        self.assertEqual(self.snapshot(), saved)
+        data["drafts"][0]["fields"] = {"topicId": "topic", "body": "虚构草稿"}
+        data["records"].append(dict(reversed(list(data["records"][0].items()))))
+        self.select_backup(data)
+        expect(self.el("#backupSummary")).to_contain_text("重复 8")
+        self.confirm_backup()
+        self.assertEqual(self.snapshot(), saved)
+        expect(self.el("#accountSelect")).to_have_value("qa")
+
+    def test_backup_conflicts_in_every_store_and_cross_account(self):
+        self.start()
+        data = self.backup_fixture()
+        self.select_backup(data)
+        self.confirm_backup()
+        before = self.snapshot()
+        for table, field in [("accounts", "name"), ("records", "body"), ("drafts", "fields"),
+                             ("versions", "body"), ("events", "title"), ("records", "accountId")]:
+            with self.subTest(table=table, field=field):
+                changed = copy.deepcopy(data)
+                row = changed[table][-1]
+                row[field] = {"body": "其他草稿"} if field == "fields" else "其他文字"
+                if field == "accountId":
+                    row[field] = "default"
+                    row.pop("topicId")
+                changed["accounts"].append({"id": "extra", "name": "本批应阻止"})
+                self.select_backup(changed)
+                expect(self.el("#backupSummary")).to_contain_text("冲突 1")
+                expect(self.el("#backupConfirm")).to_be_disabled()
+                self.assertEqual(self.snapshot(), before)
+
+    def test_backup_invalid_rows_relationships_and_formats(self):
+        self.start()
+        before = self.snapshot()
+        data = self.backup_fixture()
+        cases = ["{", [], {**data, "version": 6}, {**data, "version": 1}, {**data, "unknown": []}, {**data, "versions": {}},
+                 {k: v for k, v in data.items() if k != "events"},
+                 {**data, "drafts": [{"id": "wrong-key"}]},
+                 {**data, "records": [{"id": "z", "type": "article"}]},
+                 {**data, "versions": [{**data["versions"][0], "accountId": "default"}]},
+                 {**data, "records": [{**data["records"][2], "topicId": "missing"}]},
+                 {**data, "events": [{**data["events"][0], "articleId": "idea"}]},
+                 {**data, "accounts": data["accounts"]+[{"id": "qa", "name": "冲突账号"}]}]
+        for i, payload in enumerate(cases):
+            with self.subTest(case=i):
+                self.select_backup(payload)
+                expect(self.el("#backupConfirm")).to_be_disabled()
+                expect(self.el("#backupReasons")).not_to_be_empty()
+                self.assertEqual(self.snapshot(), before)
+
+    def test_backup_reads_historical_formats(self):
+        self.start()
+        for version in range(1, 6):
+            data = self.backup_fixture()
+            data["version"] = version
+            if version < 5:
+                del data["accounts"]
+                for table in ("records", "drafts", "versions", "events"):
+                    for row in data[table]:
+                        row.pop("accountId")
+                data["drafts"][0]["key"] = "edit:article"
+            for table, since in [("drafts", 2), ("versions", 3), ("events", 4)]:
+                if version < since:
+                    del data[table]
+            if version == 5:
+                # Pre-v6 exports have article-owned history without accountId.
+                data["accounts"] = self.snapshot()["accounts"]
+                for row in data["records"]+data["drafts"]:
+                    row["accountId"] = "default"
+                data["drafts"][0]["key"] = "edit:article"
+                for row in data["versions"]+data["events"]:
+                    row.pop("accountId")
+            self.select_backup(data)
+            self.confirm_backup()
+            snapshot = self.snapshot()
+            for table in ("records", "drafts", "versions", "events"):
+                self.assertEqual(len(snapshot[table]), len(data.get(table, [])))
+                self.assertTrue(all(row["accountId"] == "default" for row in snapshot[table]))
+        del data["version"]
+        self.select_backup(data)
+        expect(self.el("#backupTotals")).to_contain_text("v5（按数据表识别）")
+        self.confirm_backup()
+        self.assertEqual(self.snapshot(), snapshot)
+
+    def test_backup_late_abort_rolls_back_all_five_stores(self):
+        self.start()
+        before = self.snapshot()
+        self.select_backup(self.backup_fixture())
+        self.page.evaluate("""() => {
+          const add=IDBObjectStore.prototype.add;
+          IDBObjectStore.prototype.add=function(...args){
+            const req=add.apply(this,args);
+            // The second native add fails with ConstraintError after earlier stores wrote.
+            if(this.name==='events')return add.apply(this,args);
+            return req;
+          };
+        }""")
+        self.el("#backupConfirm").click()
+        expect(self.el("#backupReasons")).to_contain_text("整批未写入")
+        self.assertEqual(self.snapshot(), before)
+
+    def test_backup_rechecks_preview_after_other_tab_writes(self):
+        self.start()
+        self.select_backup(self.backup_fixture())
+        peer = self.context.new_page()
+        peer.goto(self.url)
+        expect(peer.locator("#storageStatus")).to_have_text("本地数据库已就绪")
+        peer.evaluate("""() => writeStores(['records'],tx=>tx.objectStore('records').add({
+            id:'article',type:'article',accountId:'default',title:'另一页最新文章',body:'保留原文'
+        }))""")
+        before = self.snapshot()
+        self.el("#backupConfirm").click()
+        expect(self.el("#backupSummary")).to_contain_text("冲突 1")
+        expect(self.el("#backupConfirm")).to_be_disabled()
+        self.assertEqual(self.snapshot(), before)
 
     def test_v5_upgrade_preserves_old_drafts_history_and_ownership(self):
         self.page.goto(self.url+"/empty")

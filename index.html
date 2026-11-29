@@ -45,7 +45,7 @@
  <section id="page-topics" class="hidden"><div class="toolbar"><input id="topicSearch" class="field" placeholder="搜索选题、切入点或标题钩子…"><select id="topicFilter" class="field" style="max-width:150px"><option value="">全部状态</option><option>待筛选</option><option>待研究</option><option>已立项</option><option>写作中</option><option>已完成</option><option>暂缓</option></select><button class="primary" id="newTopic">＋ 新建选题</button></div><div id="topicList" class="list"></div></section>
  <section id="page-calendar" class="hidden"><div class="toolbar calendar-toolbar"><button class="secondary" id="calendarPrev" aria-label="上个月">‹</button><button class="secondary" id="calendarToday">今天</button><strong id="calendarMonthLabel" class="calendar-month-label"></strong><button class="secondary" id="calendarNext" aria-label="下个月">›</button><select id="calendarFilter" class="field" style="max-width:125px"><option value="all">全部计划</option><option value="topic">只看选题</option><option value="article">只看文章</option></select><select id="calendarAddType" class="field" style="max-width:125px"><option value="topic">添加选题</option><option value="article">添加文章</option></select></div><div class="calendar-weekdays"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div><div id="calendarGrid" class="calendar-grid"></div><p class="calendar-empty-note">选题按「计划日期」显示，文章按「发布日期」显示。点击日期旁的 ＋，即可把新计划放进日历。</p></section>
  <section id="page-articles" class="hidden"><div class="toolbar"><input id="articleSearch" class="field" placeholder="搜索文章标题或正文…"><select id="articleFilter" class="field" style="max-width:150px"><option value="">全部状态</option><option>构思中</option><option>写作中</option><option>修改中</option><option>待发布</option><option>已发布</option></select><button class="primary" id="newArticle">＋ 新建文章</button></div><div id="articleList" class="list"></div></section>
- <section id="page-library" class="hidden"><div class="toolbar"><input id="materialSearch" class="field" placeholder="搜索素材名称、笔记或标签…"><button class="primary" id="newMaterial">＋ 收录素材</button></div><div id="materialList" class="list"></div><div class="panel" style="margin-top:22px"><h3>数据与备份</h3><p class="muted" style="line-height:1.8">所有记录保存在当前浏览器的本地数据库中。建议定期导出备份，并妥善保存到自己的 iCloud Drive 或其他位置。换设备时，可在另一台设备导入备份。</p><div class="toolbar"><button class="secondary" id="exportData">导出全部账号备份（JSON）</button><button class="secondary" id="importData">导入备份</button><button class="secondary" id="exportMarkdown">导出文章（Markdown）</button><input type="file" id="importFile" accept="application/json" class="hidden"></div><div class="muted" id="backupInfo" style="font-size:12px"></div></div></section>
+ <section id="page-library" class="hidden"><div class="toolbar"><input id="materialSearch" class="field" placeholder="搜索素材名称、笔记或标签…"><button class="primary" id="newMaterial">＋ 收录素材</button></div><div id="materialList" class="list"></div><div class="panel" style="margin-top:22px"><h3>数据与备份</h3><p class="muted" style="line-height:1.8">所有记录保存在当前浏览器的本地数据库中。建议定期导出备份，并妥善保存到自己的 iCloud Drive 或其他位置。换设备时，可在另一台设备导入备份。</p><div class="toolbar"><button class="secondary" id="exportData">导出全部账号备份（JSON）</button><button class="secondary" id="importData">导入备份</button><button class="secondary" id="exportMarkdown">导出文章（Markdown）</button><input type="file" id="importFile" accept="application/json" class="hidden"></div><section id="backupPreview" class="panel hidden" aria-label="导入预览"><h3>导入预览</h3><p id="backupTotals"></p><p id="backupSummary" aria-live="polite"></p><p id="backupReasons" style="white-space:pre-wrap;overflow-wrap:anywhere" aria-live="polite"></p><div class="toolbar"><button class="primary" id="backupConfirm" disabled>确认导入</button><button class="secondary" id="backupCancel">关闭预览</button></div></section><div class="muted" id="backupInfo" style="font-size:12px"></div></div></section>
  <section id="page-accounts" class="hidden"><div class="panel"><div class="panel-head"><h3>你的创作空间</h3><span class="muted" style="font-size:12px">彼此独立，互不混淆</span></div><p class="muted" style="line-height:1.8;margin:0">每个账号拥有独立的灵感、选题、文章和素材。切换账号只改变当前视图，不会移动或删除任何内容。暂时不提供删除账号，避免误删作品。</p></div><form id="accountForm" class="panel hidden"><div class="panel-head"><h3 id="accountFormTitle">新建账号</h3><button type="button" class="secondary" id="cancelAccountForm">取消</button></div><div class="form-row"><label class="label">账号名称<input class="field" id="accountName" maxlength="40" required placeholder="例如：人物观察 / 短篇系列"></label><div class="form-actions" style="align-items:end"><button type="submit" class="primary">保存账号</button></div></div><input type="hidden" id="accountId"></form><div class="toolbar"><button class="primary" id="newAccount">＋ 新建账号</button></div><div id="accountList" class="list"></div></section>
 </main>
 </div>
@@ -115,21 +115,12 @@ function writeStores(names,change){
 }
 const writeOne=(name,value)=>writeStores([name],tx=>tx.objectStore(name).put(value));
 const all=()=>readStore(STORE,s=>s.getAll());
-const put=x=>writeOne(STORE,x);
 const allAccounts=()=>readStore(ACCOUNTS,s=>s.getAll());
 const putAccount=a=>writeOne(ACCOUNTS,a);
 const allDrafts=()=>readStore(DRAFTS,s=>s.getAll());
 const getDraft=(key,accountId)=>readStore(DRAFTS,s=>s.index('accountDraft').get([accountId,key]));
-const putDraft=d=>writeOne(DRAFTS,{...d,accountId:d.accountId||'default'});
 const allVersions=()=>readStore(VERSIONS,s=>s.getAll());
 const allEvents=()=>readStore(EVENTS,s=>s.getAll());
-async function importHistory(store,row){
- if(!row.accountId){
-  const parent=await readStore(STORE,s=>s.get(row.articleId));
-  if(parent?.type==='article')row={...row,accountId:parent.accountId};
- }
- await writeOne(store,row);
-}
 function accountRecords(){return records.filter(r=>(r.accountId||'default')===currentAccountId)}
 async function refreshRecords(){
  const request=++recordRequest;
@@ -391,7 +382,218 @@ $('randomIdea').onclick=()=>{const xs=accountRecords().filter(x=>x.type==='idea'
 $('exportData').onclick=async()=>{const [records,drafts,versions,events]=await Promise.all([all(),allDrafts(),allVersions(),allEvents()]);const blob=new Blob([JSON.stringify({app:'拾间',version:5,exportedAt:new Date().toISOString(),accounts,records,drafts,versions,events},null,2)],{type:'application/json'});download(blob,'shijian-backup-'+new Date().toISOString().slice(0,10)+'.json');toast('完整备份文件已生成')};
 $('exportMarkdown').onclick=()=>{const arts=accountRecords().filter(x=>x.type==='article');const text=arts.map(x=>'# '+x.title+'\n\n'+(x.body||'')+'\n\n---\n').join('\n');download(new Blob([text],{type:'text/markdown;charset=utf-8'}),'shijian-articles.md');toast('Markdown 文件已生成')};
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
-$('importData').onclick=()=>$('importFile').click();$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data.records))throw Error('格式不正确');if(!confirm('导入会把备份记录合并到当前设备，不会自动删除现有记录。继续吗？'))return;if(Array.isArray(data.accounts)){for(const a of data.accounts){if(a&&a.id&&a.name)await putAccount(a)}}accounts=await allAccounts();if(!accounts.some(a=>a.id==='default')){await putAccount({id:'default',name:'默认账号',createdAt:new Date().toISOString(),isDefault:true});accounts=await allAccounts()}for(const r of data.records){if(r&&r.id&&['idea','topic','article','material'].includes(r.type)){if(!r.accountId)r.accountId='default';if(!accounts.some(a=>a.id===r.accountId)){await putAccount({id:r.accountId,name:'导入的创作空间',createdAt:new Date().toISOString(),isDefault:false});accounts=await allAccounts()}await put(r)}}if(Array.isArray(data.drafts)){for(const d of data.drafts){if(d&&d.key&&['idea','topic','article','material'].includes(d.type))await putDraft(d)}}if(Array.isArray(data.versions)){for(const v of data.versions){if(v&&v.id&&v.articleId)await importHistory(VERSIONS,v)}}if(Array.isArray(data.events)){for(const v of data.events){if(v&&v.id&&v.articleId)await importHistory(EVENTS,v)}}await refreshRecords();toast('备份导入完成')}catch(err){alert('无法导入：'+err.message)}e.target.value=''};
+const backupTables=[ACCOUNTS,STORE,DRAFTS,VERSIONS,EVENTS];
+const backupLabels={accounts:'账号',records:'创作记录',drafts:'草稿',versions:'历史版本',events:'生长记录'};
+const recordTypes=['idea','topic','article','material'];
+const backupKey=(table,row)=>table===DRAFTS?row.key:row.id;
+const isObject=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+const validId=value=>typeof value==='string'&&value.trim()!=='';
+
+function sameJSON(left,right){
+ if(left===right)return true;
+ if(left===null||right===null||typeof left!=='object'||typeof right!=='object')return false;
+ if(Array.isArray(left)!==Array.isArray(right))return false;
+ const keys=Object.keys(left);
+ return keys.length===Object.keys(right).length&&keys.every(key=>Object.hasOwn(right,key)&&sameJSON(left[key],right[key]));
+}
+
+function normalizeBackupRow(table,row,lookup,version){
+ if(!isObject(row)||table===ACCOUNTS||Object.hasOwn(row,'accountId'))return row;
+ const history=table===VERSIONS||table===EVENTS;
+ // Formats 1–4 predate accounts. Format 5 initially stored history by article alone.
+ const owner=history&&version>=5?lookup(STORE,row.articleId)?.accountId:'default';
+ return {...row,accountId:owner};
+}
+
+function checkBackupRow(table,row,lookup){
+ if(!isObject(row)||!validId(backupKey(table,row)))throw Error('缺少有效的 '+(table===DRAFTS?'key':'id'));
+ const text=(object,fields)=>{
+  for(const field of fields)if(Object.hasOwn(object,field)&&typeof object[field]!=='string')throw Error(field+' 必须为文本');
+ };
+ text(row,['createdAt','updatedAt']);
+ if(table===ACCOUNTS){
+  if(!validId(row.name))throw Error('缺少账号名称');
+  if(Object.hasOwn(row,'isDefault')&&typeof row.isDefault!=='boolean')throw Error('isDefault 必须为布尔值');
+  return;
+ }
+ const history=table===VERSIONS||table===EVENTS;
+ const owner=row.accountId;
+ if(!validId(owner)||!lookup(ACCOUNTS,owner))throw Error('缺少有效的所属账号');
+ function reference(id,type,field){
+  const target=lookup(STORE,id);
+  if(!validId(id)||target?.type!==type||target.accountId!==owner)throw Error(field+' 引用缺失、类型不符或跨账号');
+ }
+ if(history){
+  reference(row.articleId,'article','articleId');
+  if(!validId(row.createdAt))throw Error('缺少历史记录时间 createdAt');
+ }else if(!recordTypes.includes(row.type))throw Error('未知的创作记录类型');
+ let fields=row;
+ if(table===DRAFTS){
+  if(!isObject(row.fields))throw Error('缺少草稿 fields');
+  fields=row.fields;
+  const key=row.key;
+  if(key.startsWith('edit:')){
+   const scoped='edit:'+owner+':';
+   reference(key.startsWith(scoped)?key.slice(scoped.length):key.slice(5),row.type,'编辑草稿 key');
+  }else if(key!=='new:'+owner+':'+row.type&&!(owner==='default'&&key==='new:'+row.type)){
+   throw Error('新建草稿 key 与类型或账号不一致');
+  }
+ }
+ text(fields,['title','body','status','category','tags','project','angle','hook','note','source','publishPlatform','publishDate','publishUrl','plannedDate','topicId','articleId','detail']);
+ if(table===STORE||table===EVENTS||table===VERSIONS){
+  if(typeof row.title!=='string')throw Error('缺少标题 title');
+ }
+ if(table===VERSIONS&&typeof row.body!=='string')throw Error('缺少版本正文 body');
+ if(fields.topicId)reference(fields.topicId,'topic','topicId');
+ if(!history&&fields.articleId){
+  reference(fields.articleId,'article','articleId');
+  const sourceTopic=lookup(STORE,fields.articleId).topicId;
+  if(table===STORE&&row.type==='topic'&&sourceTopic&&sourceTopic!==row.id)throw Error('关联文章的来源选题不一致');
+ }
+ if(Object.hasOwn(fields,'linkedIdeaIds')){
+  if(!Array.isArray(fields.linkedIdeaIds))throw Error('linkedIdeaIds 必须为数组');
+  for(const id of fields.linkedIdeaIds)reference(id,'idea','linkedIdeaIds');
+ }
+}
+
+function planBackup(data,local){
+ const plan={counts:{},types:{idea:0,topic:0,article:0,material:0},adds:[],duplicates:0,conflicts:0,invalid:0,reasons:[]};
+ function invalid(reason){plan.invalid++;plan.reasons.push(reason)}
+ if(!isObject(data)){invalid('备份根节点必须为对象');return plan}
+ if(Object.hasOwn(data,'app')&&data.app!=='拾间')invalid('备份应用标识不匹配');
+ const introduced={accounts:5,records:1,drafts:2,versions:3,events:4};
+ const declared=Object.hasOwn(data,'version');
+ const present=backupTables.filter(table=>Object.hasOwn(data,table));
+ const version=declared?data.version:Math.max(1,...present.map(table=>introduced[table]));
+ if(!Number.isInteger(version)||version<1||version>5)invalid('仅支持备份格式 v1 至 v5');
+ else plan.format='v'+version+(declared?'':'（按数据表识别）');
+ for(const key of Object.keys(data)){
+  if(Array.isArray(data[key])&&!backupTables.includes(key))invalid('未识别的数据表：'+key);
+ }
+ // Build the reference graph first so forward links and cyclic topic/article links work.
+ const incoming={};
+ for(const table of backupTables){
+  incoming[table]=new Map();
+  const rows=data[table];
+  if(!Array.isArray(rows)){
+   if(Object.hasOwn(data,table)||table===STORE||version>=introduced[table])invalid(backupLabels[table]+'必须为数组');
+   continue;
+  }
+  if(version<introduced[table])invalid(backupLabels[table]+'与声明的备份版本不符');
+  plan.counts[table]=rows.length;
+  for(const row of rows){
+   if(table===STORE&&recordTypes.includes(row?.type))plan.types[row.type]++;
+   if(!isObject(row)||!validId(backupKey(table,row)))continue;
+   const key=backupKey(table,row);
+   if(!incoming[table].has(key))incoming[table].set(key,row);
+  }
+ }
+ function lookup(table,key){
+  const row=local[table].get(key)??incoming[table].get(key);
+  if(row&&table===STORE&&!Object.hasOwn(row,'accountId'))return {...row,accountId:'default'};
+  return row;
+ }
+ for(const table of backupTables){
+  if(!Array.isArray(data[table]))continue;
+  const seen=new Map(local[table]);
+  for(const [index,source] of data[table].entries()){
+   const where=backupLabels[table]+'第 '+(index+1)+' 条';
+   const row=normalizeBackupRow(table,source,lookup,version);
+   const key=isObject(row)?backupKey(table,row):null;
+   const exists=seen.has(key);
+   const conflict=exists&&!sameJSON(seen.get(key),row);
+   if(conflict){
+    plan.conflicts++;
+    plan.reasons.push(where+'（'+key+'）主键相同，内容或账号归属不同');
+   }
+   if(validId(key)&&!exists)seen.set(key,row);
+   try{checkBackupRow(table,row,lookup)}catch(error){invalid(where+'：'+error.message);continue}
+   if(conflict)continue;
+   if(exists)plan.duplicates++;
+   else plan.adds.push({table,row});
+  }
+ }
+ return plan;
+}
+
+// The last read callback runs inside the live transaction. Queue every add there.
+function inspectBackup(data,approved){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(backupTables,approved?'readwrite':'readonly');
+  const local={};
+  let remaining=backupTables.length,plan,failure;
+  tx.onabort=()=>reject(failure||tx.error||Error('数据库事务已中止'));
+  tx.oncomplete=()=>resolve(plan);
+  for(const table of backupTables){
+   const req=tx.objectStore(table).getAll();
+   req.onsuccess=()=>{
+    try{
+     local[table]=new Map(req.result.map(row=>[backupKey(table,row),row]));
+     if(--remaining)return;
+     plan=planBackup(data,local);
+     if(!approved||plan.invalid||plan.conflicts)return;
+     if(!sameJSON(plan.adds,approved.adds)){
+      plan.changed=true;return;
+     }
+     for(const {table,row} of plan.adds){
+      const add=tx.objectStore(table).add(row);
+      add.onerror=()=>{
+       if(!failure&&add.error.name!=='AbortError'){failure=add.error;tx.abort()}
+      };
+     }
+    }catch(error){failure=error;tx.abort()}
+   };
+  }
+ })
+}
+
+let backupRequest=0,pendingBackup=null;
+function showBackup(plan){
+ const counts=backupTables.map(t=>backupLabels[t]+' '+(plan.counts[t]||0)).join(' · ');
+ const types=plan.types;
+ $('backupTotals').textContent=(plan.format?plan.format+' · ':'')+counts+'。创作记录明细：灵感 '+types.idea+'，选题 '+types.topic+'，文章 '+types.article+'，素材 '+types.material;
+ $('backupSummary').textContent='可新增 '+plan.adds.length+' · 重复 '+plan.duplicates+' · 冲突 '+plan.conflicts+' · 无效 '+plan.invalid;
+ $('backupReasons').textContent=plan.reasons.join('\n');
+ $('backupConfirm').disabled=!!(plan.invalid||plan.conflicts);
+}
+$('importData').onclick=()=>$('importFile').click();
+$('backupCancel').onclick=()=>{
+ ++backupRequest;pendingBackup=null;$('backupPreview').classList.add('hidden');
+};
+$('importFile').onchange=async e=>{
+ const file=e.target.files[0];e.target.value='';if(!file)return;
+ const request=++backupRequest;pendingBackup=null;
+ $('backupPreview').classList.remove('hidden');$('backupConfirm').disabled=true;
+ $('backupTotals').textContent='';$('backupSummary').textContent='正在检查备份…';$('backupReasons').textContent='';
+ try{
+  const data=JSON.parse(await file.text());
+  const plan=await inspectBackup(data);
+  if(request!==backupRequest)return;
+  showBackup(plan);
+  if(!plan.invalid&&!plan.conflicts)pendingBackup={data,plan};
+ }catch(error){
+  if(request!==backupRequest)return;
+  $('backupSummary').textContent='无法预览备份';
+  $('backupReasons').textContent=error instanceof SyntaxError?'JSON 格式无效':error.message;
+ }
+};
+$('backupConfirm').onclick=async()=>{
+ if(!pendingBackup)return;
+ const {data,plan}=pendingBackup;pendingBackup=null;
+ $('backupConfirm').disabled=true;$('backupCancel').disabled=true;$('importData').disabled=true;
+ try{
+  const checked=await inspectBackup(data,plan);
+  if(checked.invalid||checked.conflicts||checked.changed){
+   showBackup(checked);
+   if(checked.changed){$('backupReasons').textContent='本地数据已变化，请核对后再次确认';pendingBackup={data,plan:checked}}
+   return;
+  }
+  $('backupSummary').textContent='导入完成 · 新增 '+checked.adds.length+' · 跳过 '+checked.duplicates;
+  $('backupReasons').textContent='';
+  try{accounts=await allAccounts();await refreshRecords()}catch(error){toast('导入已完成，请刷新列表')}
+ }catch(error){$('backupReasons').textContent='导入失败，整批未写入。'+error.message}
+ finally{$('backupCancel').disabled=false;$('importData').disabled=false}
+};
 async function init(){try{db=await openDB();accounts=await allAccounts();if(!accounts.some(a=>a.id==='default'))await putAccount({id:'default',name:'默认账号',createdAt:new Date().toISOString(),isDefault:true});accounts=await allAccounts();try{const saved=localStorage.getItem('shijian-current-account');currentAccountId=accounts.some(a=>a.id===saved)?saved:'default'}catch(e){currentAccountId='default'}await refreshRecords();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});}catch(e){$('storageStatus').textContent='本地数据库启动失败';alert('本地存储无法启动。请使用较新的浏览器，并检查隐私/无痕模式设置。')}}
 init();
 </script>
