@@ -6,42 +6,310 @@
 <link rel="manifest" href="./manifest.json">
 <title>拾间 · 私人创作工作台</title>
 <style>
-:root{--paper:#f5f1e8;--paper2:#fffdf8;--ink:#292d28;--muted:#77796f;--line:#e5dfd2;--green:#536b55;--green2:#e7ede4;--clay:#b8795e;--shadow:0 12px 34px #453b2710}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB",sans-serif;font-size:15px}button,input,textarea,select{font:inherit}button{cursor:pointer}.app{min-height:100vh;display:grid;grid-template-columns:244px 1fr}.side{padding:30px 18px;border-right:1px solid var(--line);background:#f1ede3;display:flex;flex-direction:column;gap:28px}.brand{padding:0 12px}.brand h1{font-family:Georgia,"Songti SC",serif;font-size:27px;font-weight:500;letter-spacing:5px;margin:0 0 7px}.brand p{margin:0;color:var(--muted);font-size:12px;letter-spacing:1px}.nav{display:grid;gap:7px}.nav button{border:0;background:transparent;text-align:left;padding:12px 14px;border-radius:10px;color:#5d6258}.nav button.active,.nav button:hover{background:#e4e9df;color:var(--green)}.side-note{margin-top:auto;padding:14px;color:var(--muted);font-size:12px;line-height:1.7;border-top:1px solid var(--line)}main{max-width:1120px;width:100%;margin:0 auto;padding:42px 54px 80px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:34px}.eyebrow{color:var(--green);font-size:12px;letter-spacing:2px}.top h2{font-family:Georgia,"Songti SC",serif;font-weight:500;font-size:30px;margin:8px 0}.date{color:var(--muted);font-size:13px}.primary{background:var(--green);color:white;border:0;border-radius:9px;padding:11px 17px}.secondary{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:9px;padding:9px 13px}.danger{color:#a14f42}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:27px}.stat,.panel,.entry{background:var(--paper2);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow)}.stat{padding:18px 20px}.stat span{color:var(--muted);font-size:13px}.stat strong{display:block;font-family:Georgia,serif;font-size:30px;font-weight:500;margin-top:8px}.panel{padding:22px;margin-bottom:18px}.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}.panel h3{font-family:Georgia,"Songti SC",serif;font-weight:500;font-size:19px;margin:0}.muted{color:var(--muted)}.empty{padding:26px 8px;text-align:center;color:var(--muted);line-height:1.8}.list{display:grid;gap:10px}.entry{padding:15px 17px;box-shadow:none;display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.entry h4{margin:0 0 6px;font-size:15px;font-weight:600}.entry p{margin:0;color:var(--muted);font-size:13px;white-space:pre-wrap;line-height:1.65;max-height:3.3em;overflow:hidden}.meta{font-size:11px;color:var(--muted);margin-top:9px}.actions{display:flex;gap:7px;flex-shrink:0}.actions button{border:0;background:transparent;color:var(--muted);padding:4px}.actions button.danger{color:#a14f42}.calendar-toolbar{align-items:center}.calendar-month-label{font-family:Georgia,'Songti SC',serif;font-size:19px;font-weight:500;min-width:115px;text-align:center}.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--paper2)}.calendar-weekdays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-bottom:8px;color:var(--muted);font-size:12px;text-align:center}.calendar-weekdays span{padding:8px 2px}.calendar-day{min-height:116px;padding:7px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}.calendar-day.outside{background:#f7f4ed}.calendar-day.outside .calendar-day-number{color:#aaa99f}.calendar-day.today{background:#edf1e9}.calendar-day-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}.calendar-day-number{font-size:12px;font-weight:600}.calendar-add{border:0;background:transparent;color:var(--green);font-size:17px;line-height:1;padding:0 3px}.calendar-items{display:grid;gap:4px}.calendar-item{display:block;width:100%;min-width:0;text-align:left;border:0;border-radius:5px;padding:4px 5px;background:#e7ede4;color:#405a43;font-size:11px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.calendar-item.article{background:#f2e8df;color:#86583f}.calendar-item-kind{font-size:9px;opacity:.75;margin-right:3px}.calendar-empty-note{color:var(--muted);font-size:12px;margin:8px 0}.accountbar{display:flex;align-items:center;gap:10px;margin:-16px 0 24px;padding:11px 14px;background:#eeeadf;border:1px solid var(--line);border-radius:11px}.accountbar label{font-size:12px;color:var(--muted);white-space:nowrap}.accountbar select{max-width:280px;padding:8px 10px}.accountbar .secondary{white-space:nowrap}.account-count{font-size:12px;color:var(--muted)}.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:17px}.toolbar input{flex:1;min-width:180px}.field{width:100%;border:1px solid var(--line);background:#fffefa;border-radius:9px;padding:11px 12px;color:var(--ink);outline:none}.field:focus{border-color:#9aaa96;box-shadow:0 0 0 3px #536b5515}textarea.field{min-height:210px;resize:vertical;line-height:1.8}.form{display:grid;gap:12px}.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.label{display:grid;gap:6px;color:var(--muted);font-size:12px}.tag{display:inline-block;background:var(--green2);color:var(--green);padding:3px 8px;border-radius:20px;font-size:11px;margin:5px 4px 0 0}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#303a31;color:white;padding:10px 16px;border-radius:9px;opacity:0;pointer-events:none;transition:opacity .2s}.toast.show{opacity:1}.modal{position:fixed;inset:0;background:#24271f66;display:none;align-items:center;justify-content:center;padding:18px;z-index:5}.modal.open{display:flex}.dialog{width:min(680px,100%);max-height:90vh;overflow:auto;background:var(--paper);border-radius:15px;padding:24px;box-shadow:0 25px 80px #0003}.dialog-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.dialog-head h3{font-family:Georgia,serif;font-size:22px;font-weight:500;margin:0}.close{border:0;background:transparent;font-size:24px;color:var(--muted)}.form-actions{display:flex;justify-content:space-between;gap:10px;margin-top:6px}.hidden{display:none!important}.section-title{font-family:Georgia,"Songti SC",serif;font-size:22px;font-weight:500;margin:28px 0 14px}.search{max-width:280px}.article-dialog{width:min(1040px,100%);max-height:94vh;padding:30px}.article-body{min-height:54vh!important;font-size:16px;line-height:1.95!important;padding:18px 20px!important}.article-stats{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:12px;padding:7px 2px}.idea-links{min-height:54px;max-height:130px;overflow:auto;border:1px solid var(--line);border-radius:9px;padding:10px;background:#fffefa;display:flex;flex-wrap:wrap;gap:7px}.idea-choice{display:flex;gap:6px;align-items:center;background:var(--paper);border-radius:20px;padding:6px 10px;font-size:12px;color:var(--ink)}.version-box{border:1px solid var(--line);border-radius:10px;padding:12px}.version-list{display:grid;gap:8px;margin-top:10px}.version-item{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:12px}.version-item:last-child{border-bottom:0}.version-item button{border:1px solid var(--line);border-radius:7px;background:transparent;padding:6px 9px;color:var(--green)}.timeline{display:grid;gap:0;margin-top:12px}.timeline-item{position:relative;padding:0 0 16px 20px;border-left:1px solid var(--line);margin-left:7px}.timeline-item:last-child{border-left-color:transparent;padding-bottom:2px}.timeline-item:before{content:'';position:absolute;left:-5px;top:3px;width:9px;height:9px;border-radius:50%;background:#8b9b83;border:2px solid var(--paper2)}.timeline-item strong{font-size:12px;font-weight:600}.timeline-item p{margin:4px 0 0;color:var(--muted);font-size:12px;line-height:1.6}.timeline-item time{display:block;color:var(--muted);font-size:10px;margin-top:4px}
-@media(max-width:760px){.article-dialog{padding:18px;max-height:96vh}.article-body{min-height:48vh!important}.app{display:block}.side{position:sticky;top:0;z-index:3;padding:10px 12px;border-right:0;border-bottom:1px solid var(--line);display:block}.brand{display:flex;align-items:baseline;gap:10px;padding:2px 6px 9px}.brand h1{font-size:21px;margin:0}.brand p{font-size:10px}.nav{display:flex;overflow:auto;gap:4px}.nav button{white-space:nowrap;padding:9px 12px;font-size:13px}.side-note{display:none}main{padding:25px 16px 60px}.top{align-items:flex-start}.top h2{font-size:25px}.grid{grid-template-columns:repeat(2,1fr);gap:8px}.stat{padding:13px}.stat strong{font-size:24px}.panel{padding:16px}.form-row{grid-template-columns:1fr}.date{display:none}.accountbar{margin:-8px 0 22px;padding:9px;gap:7px}.accountbar select{flex:1;min-width:0}.accountbar label{font-size:11px}.calendar-day{min-height:82px;padding:4px}.calendar-item{font-size:9px;padding:3px}.calendar-item-kind{display:none}.calendar-month-label{min-width:90px;font-size:16px}.calendar-toolbar{gap:5px}.calendar-toolbar .field{max-width:112px;padding:8px 5px;font-size:11px}}
-.collaboration-form{margin-top:12px}.collaboration-form p{margin:0}.collaboration-form textarea.field{min-height:90px}.collaboration-form #aiPrompt{min-height:145px}.collaboration-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}.collaboration-text{white-space:pre-wrap;overflow-wrap:anywhere}.collaboration-form .version-box+.version-box{margin-top:7px}
+:root {
+  --paper: #f6f2e9;
+  --sheet: #fcf9f1;
+  --wash: #eeeadf;
+  --ink: #292c25;
+  --muted: #625f54;
+  --line: #d8d2c3;
+  --forest: #355343;
+  --forest-dark: #263e34;
+  --green-wash: #e7ebe1;
+  --clay: #90513e;
+  --serif: "Songti SC", "STSong", "Noto Serif CJK SC", SimSun, Georgia, serif;
+  --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+  --space: clamp(24px, 4.1vw, 68px);
+}
+* {box-sizing: border-box}
+body {margin: 0; background: var(--paper); color: var(--ink); font: 14px/1.65 var(--sans)}
+button, input, textarea, select {font: inherit}
+button, summary {cursor: pointer}
+input[type="checkbox"] {accent-color: var(--forest)}
+button:disabled {cursor: not-allowed; opacity: .55}
+:focus-visible {outline: 2px solid var(--clay); outline-offset: 3px}
+.hidden {display: none !important}
+.muted, .date {color: var(--muted)}
+h1, h2, h3, h4, p {overflow-wrap: anywhere}
+h1, h2, h3, h4 {margin: 0}
+h2, h3 {font-family: var(--serif); font-weight: 600}
+.app {min-height: 100vh; display: grid; grid-template-columns: 220px minmax(0, 1fr)}
+.side {
+  position: sticky; top: 0; height: 100vh; height: 100dvh; overflow: auto;
+  display: flex; flex-direction: column; padding: 35px 20px 23px;
+  background: var(--forest-dark); color: #f5ecdb;
+}
+.brand {margin: 0 11px 35px; padding-bottom: 24px; border-bottom: 1px solid #607166}
+.brand h1 {font: 600 38px/1.3 var(--serif); letter-spacing: .13em}
+.brand p {margin: 8px 0 0; color: #d2d9cc; font-size: 12px}
+.nav {display: grid; gap: 3px}
+.nav button {
+  min-height: 43px; padding: 7px 14px; text-align: left; background: transparent;
+  border: 0; border-inline-start: 2px solid transparent; color: #e0e6da;
+}
+.nav button:hover, .nav button.active {background: #3d5749; color: #fff8eb}
+.nav button.active {border-inline-start-color: #d6aa87; font-weight: 600}
+.side :focus-visible {outline-color: #f2c9a7}
+.side-note {margin-top: auto; padding: 22px 11px 0; color: #d2d9cc; font-size: 12px}
+#storageStatus {display: block; padding-top: 9px; margin-top: 9px; border-top: 1px solid #607166}
+main {width: 100%; max-width: 1480px; margin: 0 auto; padding: 22px var(--space) 64px}
+.accountbar {
+  min-height: 51px; display: flex; gap: 12px; align-items: center; justify-content: flex-end;
+  border-bottom: 1px solid var(--line); padding-bottom: 12px;
+}
+.accountbar label {color: var(--muted); font-size: 12px; white-space: nowrap}
+.accountbar select {width: auto; min-width: 130px; max-width: 52%; padding: 5px 10px}
+.accountbar .secondary {min-height: 34px; white-space: nowrap; padding: 4px 9px}
+.top {display: flex; gap: 22px; align-items: end; justify-content: space-between; padding: 31px 0 24px}
+.date {font-size: 12px; letter-spacing: .06em; margin-bottom: 7px}
+.top h2 {font-size: clamp(29px, 3.1vw, 48px); line-height: 1.27; letter-spacing: .025em}
+.hero-cover, .home-sub {display: none}
+.app[data-current-page="home"] .top {
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .73fr);
+  grid-template-rows: auto auto; align-content: center; align-items: center;
+  gap: 17px clamp(20px, 4vw, 65px); min-height: 310px; margin: 0; padding: 30px 0;
+}
+.app[data-current-page="home"] .top h2 {font-size: clamp(36px, 4.25vw, 68px); line-height: 1.24; letter-spacing: -.035em}
+.app[data-current-page="home"] .date {color: var(--clay); margin-bottom: 11px}
+.app[data-current-page="home"] .home-sub {display: block; margin: 14px 0 0; color: var(--muted); max-width: 32em}
+.app[data-current-page="home"] #quickAdd {justify-self: start; align-self: start}
+.app[data-current-page="home"] .hero-cover {
+  display: block; grid-column: 2; grid-row: 1 / 3;
+  width: 100%; height: auto; aspect-ratio: 1.55; object-fit: cover; border: 1px solid var(--line);
+}
+.primary, .secondary {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 40px;
+  border: 1px solid var(--line); border-radius: 3px; padding: 7px 13px;
+  color: var(--forest-dark); background: transparent;
+}
+.primary {border-color: var(--forest); background: var(--forest); color: #fffaf0}
+.primary:hover:not(:disabled) {background: var(--forest-dark)}
+.secondary:hover:not(:disabled) {background: var(--wash); border-color: #b6b6a6}
+.danger, .actions button.danger {color: var(--clay)}
+.toolbar {display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 18px}
+.toolbar input {flex: 1; min-width: min(170px, 100%)}
+.field {
+  color: var(--ink); background: var(--sheet); width: 100%; min-height: 40px; min-width: 0;
+  border: 1px solid var(--line); border-radius: 3px; padding: 8px 11px;
+}
+.field:focus {outline: 2px solid var(--forest); outline-offset: -1px}
+.field::placeholder {color: #716e63; opacity: 1}
+textarea.field {min-height: 160px; resize: vertical; line-height: 1.9}
+.panel {background: var(--sheet); border: 1px solid var(--line); margin-bottom: 16px; padding: 21px}
+.panel-head {display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px}
+.panel-head h3 {font-size: 22px; line-height: 1.32}
+.list {min-width: 0}
+.entry {
+  display: flex; gap: 16px; justify-content: space-between; align-items: start; min-width: 0;
+  padding: 16px 0; border-bottom: 1px solid var(--line);
+}
+.entry > div:first-child {min-width: 0}
+.entry-copy {flex: 1}
+.entry h4 {font: 600 19px/1.45 var(--serif)}
+.entry p {
+  margin: 6px 0 0; color: var(--muted); line-height: 1.7; white-space: pre-wrap;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.meta {font-size: 12px; color: var(--muted); margin-top: 7px; overflow-wrap: anywhere}
+.entry-meta {display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 10px}
+.record-status {color: var(--forest); font-weight: 550}
+.record-source {color: var(--muted); border-inline-start: 1px solid var(--line); padding-inline-start: 8px; overflow-wrap: anywhere}
+.actions {display: flex; flex-wrap: wrap; gap: 2px 10px; justify-content: flex-end}
+.actions button, .panel-head [data-go] {
+  color: var(--forest-dark); background: transparent; padding: 4px 1px; min-height: 33px;
+  border: 0; border-bottom: 1px solid transparent; border-radius: 0; white-space: nowrap;
+}
+.actions button:hover, .panel-head [data-go]:hover {background: transparent; border-bottom-color: currentColor}
+.tag {display: inline-block; margin: 7px 5px 0 0; padding: 1px 7px; color: var(--forest-dark); background: var(--green-wash); font-size: 11px}
+.empty {color: var(--muted); padding: 24px 0; line-height: 1.75}
+#page-ideas, #page-topics, #page-articles, #page-library, #page-trash, #page-accounts {max-width: 1080px}
+#page-ideas .list, #page-topics .list, #page-articles .list, #materialList, #trashList {border-top: 1px solid var(--line)}
+.start-strip {border-block: 1px solid var(--line); padding: 12px 0; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 23px}
+.start-strip h3 {font-size: 16px; margin-inline-end: auto}
+.start-steps {display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px}
+.start-steps button {min-height: 37px; padding: 4px 0; background: none; border: 0; color: var(--forest-dark)}
+.start-steps button:hover {text-decoration: underline; text-underline-offset: .3em}
+.start-steps span {color: var(--clay)}
+.home-columns {display: grid; grid-template-columns: minmax(0, 1.33fr) minmax(0, 1fr); gap: clamp(22px, 3.3vw, 48px); margin-top: 30px}
+.home-section {min-width: 0}
+.home-section .panel-head {border-bottom: 1px solid var(--line); padding-bottom: 9px}
+.home-section .entry h4 {font-size: 21px}
+.home-section .entry:last-child {border-bottom: 0}
+.home-section + .home-section {margin-top: 23px}
+.home-writing {background: var(--green-wash); border-top: 2px solid var(--forest); padding: 17px 19px 9px}
+.home-writing .panel-head, .home-writing .entry {border-color: #c8d0c2}
+.looking-back {margin-top: 28px; padding: 14px 0; border-block: 1px solid var(--line)}
+.looking-back .panel-head h3 {font-size: 19px}
+.looking-back .empty {padding: 5px 0 0; overflow-wrap: anywhere}
+.looking-back p {margin: 4px 0 0}
+.home-totals {display: flex; flex-wrap: wrap; gap: 5px 22px; color: var(--muted); padding-top: 13px; font-size: 12px}
+.home-totals strong {margin-left: 5px; color: var(--forest); font-variant-numeric: tabular-nums; font-weight: 650}
+.calendar-weekdays, .calendar-grid {display: grid; grid-template-columns: repeat(7, minmax(0, 1fr))}
+.calendar-weekdays {color: var(--muted); text-align: center; font-size: 12px; padding-bottom: 6px}
+.calendar-grid {border-top: 1px solid var(--line); border-left: 1px solid var(--line); background: var(--sheet)}
+.calendar-day {min-height: 106px; min-width: 0; padding: 6px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line)}
+.calendar-day.outside {background: var(--wash); color: var(--muted)}
+.calendar-day.today {background: var(--green-wash)}
+.calendar-day-head {display: flex; justify-content: space-between; align-items: center; font-size: 12px}
+.calendar-add {color: var(--forest); background: transparent; border: 0; min-width: 20px; min-height: 26px; padding: 0}
+.calendar-month-label {font: 600 21px var(--serif); text-align: center; min-width: 92px}
+.calendar-items {display: grid; gap: 3px}
+.calendar-item {
+  width: 100%; min-width: 0; text-align: left; border: 0; padding: 3px 4px;
+  background: var(--green-wash); color: var(--forest-dark); font-size: 11px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.calendar-item.article {background: #eee1d7; color: #794733}
+.calendar-item-kind {font-size: 10px; margin-right: 4px}
+.calendar-empty-note {font-size: 12px; color: var(--muted)}
+.modal {position: fixed; inset: 0; display: none; align-items: center; justify-content: center; padding: 16px; z-index: 5; background: #282c25a6}
+.modal.open {display: flex}
+.dialog {width: min(725px, 100%); max-height: 94dvh; overflow: auto; overscroll-behavior: contain; background: var(--sheet); padding: 23px 28px; border: 1px solid var(--line); box-shadow: 0 18px 55px #1e261b26}
+.dialog-head {display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 8px}
+.dialog-head h3 {font-size: 24px}
+.close {background: transparent; border: 0; color: var(--ink); font-size: 24px; line-height: 1; min-width: 38px; min-height: 38px}
+.form, #formFields, .writing-manuscript, .writing-tools {display: grid; align-content: start; gap: 11px; min-width: 0}
+#editForm {margin-top: 12px}
+.form-row {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px}
+.label {min-width: 0; display: grid; gap: 4px; color: var(--muted); font-size: 12px}
+.label .field {font-size: 14px}
+.form-actions {display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line)}
+#autosaveStatus {min-height: 20px}
+.article-dialog {width: min(1210px, 100%); padding: 23px clamp(17px, 3.2vw, 44px)}
+.article-dialog #formFields {grid-template-columns: minmax(0, 1fr) minmax(230px, 29%); gap: clamp(17px, 3vw, 38px)}
+.writing-manuscript {max-width: 760px; width: 100%; justify-self: center}
+.writing-manuscript [name="title"] {font: 600 clamp(21px, 3vw, 34px)/1.45 var(--serif); border: 0; border-bottom: 1px solid var(--line); padding: 3px 0 8px; background: transparent}
+.writing-manuscript .article-body {
+  font: 400 16px/2.05 var(--serif); min-height: clamp(340px, 48vh, 600px);
+  padding: 16px 19px; color: var(--ink); background: #f9f5eb;
+}
+.writing-tools {align-self: start; border-inline-start: 1px solid var(--line); padding-inline-start: 19px}
+.writing-tools .form-row {grid-template-columns: minmax(0, 1fr)}
+.article-stats {font-size: 12px; color: var(--muted)}
+.idea-links {display: flex; flex-wrap: wrap; align-items: start; gap: 5px; max-height: 125px; overflow: auto}
+.idea-choice {display: flex; gap: 4px; align-items: center; padding: 3px 7px; background: var(--green-wash); color: var(--ink); overflow-wrap: anywhere}
+.version-box {border: 1px solid var(--line); padding: 8px 11px; min-width: 0}
+.version-box summary {color: var(--forest-dark); overflow-wrap: anywhere}
+.version-list, .timeline {margin-top: 8px}
+.version-item {display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12px}
+.version-item button {background: transparent; color: var(--forest); border: 1px solid var(--line); padding: 4px 7px}
+.timeline-item {border-inline-start: 1px solid var(--line); padding: 0 0 12px 10px; font-size: 12px}
+.timeline-item p {margin: 2px 0; color: var(--muted)}
+.timeline-item time {font-size: 11px; color: var(--muted)}
+#collaborationPanel {background: var(--green-wash)}
+.writing-tools #collaborationPanel {margin: 0 !important}
+.collaboration-form {margin-top: 9px}
+.collaboration-form p {margin: 0}
+.collaboration-form textarea.field {min-height: 90px}
+.collaboration-form #aiPrompt {min-height: 145px}
+.collaboration-actions {display: flex; flex-wrap: wrap; align-items: center; gap: 6px 11px}
+.collaboration-text {white-space: pre-wrap; overflow-wrap: anywhere}
+.collaboration-form .version-box + .version-box {margin-top: 6px}
+.toast {position: fixed; z-index: 10; bottom: 18px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 24px); background: var(--forest-dark); color: #fffaf0; padding: 9px 14px; opacity: 0; pointer-events: none; transition: opacity .2s}
+.toast.show {opacity: 1}
+@media (max-width: 980px) {
+  .app {grid-template-columns: 176px minmax(0, 1fr)}
+  .side {padding-inline: 13px}
+  .home-columns {gap: 20px}
+  .entry {flex-wrap: wrap; gap: 4px 14px}
+  .entry > div:first-child {flex-basis: 100% !important}
+  .actions {justify-content: flex-start}
+}
+@media (max-width: 760px) {
+  .app {display: block}
+  .side {z-index: 3; height: auto; overflow: visible; padding: 9px 13px 3px; display: block}
+  .brand {display: flex; align-items: baseline; gap: 10px; margin: 0 3px 5px; padding: 0; border: 0}
+  .brand h1 {font-size: 24px}
+  .brand p {margin: 0; font-size: 11px}
+  .nav {grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px}
+  .nav button {min-height: 38px; padding: 4px 2px; text-align: center; border-inline-start: 0; border-bottom: 2px solid transparent; font-size: clamp(11px, 3.35vw, 13px)}
+  .nav button.active {border-bottom-color: #d6aa87}
+  .side-note {display: none}
+  main {padding: 12px 16px 42px}
+  .accountbar {gap: 8px; min-height: 43px; padding-bottom: 8px}
+  .accountbar label {margin-right: auto}
+  .accountbar select {min-width: 0; max-width: 53%; flex: 1}
+  .top {padding: 24px 0 18px; align-items: start; flex-wrap: wrap; gap: 9px 15px}
+  .app[data-current-page="home"] .top {display: block; min-height: auto; padding: 24px 0 18px}
+  .app[data-current-page="home"] .top h2 {font-size: clamp(28px, 8.5vw, 45px)}
+  .app[data-current-page="home"] .home-sub {margin: 8px 0 12px}
+  .app[data-current-page="home"] .hero-cover {display: none}
+  .start-strip {display: block; padding: 9px 0}
+  .start-steps {gap: 2px 10px; font-size: 13px}
+  .home-columns {display: block; margin-top: 19px}
+  .home-columns > div + div {margin-top: 18px}
+  .home-writing {padding: 12px 13px 5px}
+  .home-section .entry h4 {font-size: 19px}
+  .entry {padding-block: 12px; gap: 3px 10px}
+  .actions button, .start-steps button, .panel-head [data-go] {min-height: 38px}
+  .calendar-toolbar {gap: 6px}
+  .calendar-month-label {font-size: 17px; min-width: 77px}
+  .calendar-day {min-height: 65px; padding: 2px}
+  .calendar-item {font-size: 10px; padding: 3px 2px}
+  .calendar-item-kind {display: none}
+  .calendar-add {font-size: 13px}
+  .modal {padding: 6px}
+  .dialog {padding: 13px; max-height: calc(100dvh - 12px)}
+  .article-dialog #formFields {grid-template-columns: minmax(0, 1fr)}
+  .writing-tools {padding: 9px 0 0; border-inline-start: 0; border-top: 1px solid var(--line)}
+  .writing-manuscript .article-body {min-height: 43dvh; padding: 12px; font-size: 16px}
+  .dialog .form-actions > div {flex-wrap: wrap}
+  .panel {padding: 15px}
+}
+@media (prefers-reduced-motion: reduce) {*, *::before, *::after {transition: none !important}}
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" data-current-page="home">
 <aside class="side">
- <div class="brand"><h1>拾间</h1><p>把偶然拾起，慢慢写成故事</p></div>
+ <div class="brand"><h1>拾间</h1><p>私人创作工作室</p></div>
  <nav class="nav" aria-label="主导航">
-  <button class="active" data-page="home">⌂　创作首页</button>
-  <button data-page="ideas">✳　灵感收集</button>
-  <button data-page="topics">◈　选题策划室</button>
-  <button data-page="calendar">▦　创作日历</button>
-  <button data-page="articles">▤　文章工作室</button>
-  <button data-page="library">▧　素材图书馆</button>
-  <button data-page="trash">♧　文章回收站</button>
-  <button data-page="accounts">◎　账号管理</button>
+  <button class="active" data-page="home" aria-current="page">创作首页</button>
+  <button data-page="ideas">灵感收集</button>
+  <button data-page="topics">选题策划室</button>
+  <button data-page="calendar">创作日历</button>
+  <button data-page="articles">文章工作室</button>
+  <button data-page="library">素材图书馆</button>
+  <button data-page="trash">文章回收站</button>
+  <button data-page="accounts">账号管理</button>
  </nav>
- <div class="side-note">本地优先 · 离线可用<br>你的文字只留在这台设备的浏览器里。<br><span id="storageStatus">正在检查本地存储…</span></div>
+ <div class="side-note">创作内容保存在此浏览器。<span id="storageStatus">正在检查本地存储…</span></div>
 </aside>
 <main>
- <header class="top"><div><div class="eyebrow">YOUR PRIVATE CREATIVE DESK</div><h2 id="pageTitle">今天，拾起一点什么</h2><div class="date" id="today"></div></div><button class="primary" id="quickAdd">＋ 新建灵感</button></header>
  <div class="accountbar"><label for="accountSelect">当前创作空间</label><select id="accountSelect" class="field" aria-label="切换公众号账号"></select><button class="secondary" id="manageAccounts">管理账号</button></div>
+ <header class="top">
+  <div><div class="date" id="today"></div><h2 id="pageTitle">今天，拾起一点什么</h2><p class="home-sub">从灵感开始，把想法发展成选题，再按自己的节奏写下去。</p></div>
+  <button class="primary" id="quickAdd">＋ 新建灵感</button>
+  <img class="hero-cover" src="./assets/writing-desk.webp" alt="" width="700" height="452">
+ </header>
  <section id="page-home">
-  <div class="grid">
-   <div class="stat"><span>收集的灵感</span><strong id="ideaCount">0</strong></div>
-   <div class="stat"><span>选题储备</span><strong id="topicCount">0</strong></div>
-   <div class="stat"><span>正在写的文章</span><strong id="draftCount">0</strong></div>
-   <div class="stat"><span>素材收藏</span><strong id="materialCount">0</strong></div>
+  <section class="start-strip" aria-label="创作流程">
+   <h3>今天从哪里开始</h3>
+   <div class="start-steps"><button data-go="ideas">回看灵感</button><span aria-hidden="true">→</span><button data-go="topics">推进选题</button><span aria-hidden="true">→</span><button data-go="articles">继续写作</button></div>
+  </section>
+  <div class="home-columns">
+   <section class="home-section">
+    <div class="panel-head"><h3>最近拾得</h3><button class="secondary" data-go="ideas">全部灵感 →</button></div>
+    <div id="recentIdeas" class="list"></div>
+   </section>
+   <div>
+    <section class="home-section home-writing">
+     <div class="panel-head"><h3>继续写作</h3><button class="secondary" data-go="articles">文章工作室 →</button></div>
+     <div id="recentArticles" class="list"></div>
+    </section>
+    <section class="home-section">
+     <div class="panel-head"><h3>选题待推进</h3><button class="secondary" data-go="topics">选题策划室 →</button></div>
+     <div id="recentTopics" class="list"></div>
+    </section>
+   </div>
   </div>
-  <div class="panel"><div class="panel-head"><h3>最近拾得</h3><button class="secondary" data-go="ideas">查看全部</button></div><div id="recentIdeas" class="list"></div></div>
-  <div class="panel"><div class="panel-head"><h3>选题待推进</h3><button class="secondary" data-go="topics">进入选题策划室</button></div><div id="recentTopics" class="list"></div></div>
-  <div class="panel"><div class="panel-head"><h3>继续写作</h3><button class="secondary" data-go="articles">进入文章工作室</button></div><div id="recentArticles" class="list"></div></div>
-  <div class="panel"><div class="panel-head"><h3>偶然拾得</h3><button class="secondary" id="randomIdea">随机翻一条</button></div><div id="randomBox" class="empty">你的旧灵感会在这里偶尔重新出现。</div></div>
+  <section class="looking-back"><div class="panel-head"><h3>偶然拾得</h3><button class="secondary" id="randomIdea">随机翻一条</button></div><div id="randomBox" class="empty">你的旧灵感会在这里偶尔重新出现。</div></section>
+  <div class="home-totals" aria-label="当前创作空间统计">
+   <span>灵感<strong id="ideaCount">0</strong></span>
+   <span>选题<strong id="topicCount">0</strong></span>
+   <span>文章<strong id="draftCount">0</strong></span>
+   <span>素材<strong id="materialCount">0</strong></span>
+  </div>
  </section>
  <section id="page-ideas" class="hidden"><div class="toolbar"><input id="ideaSearch" class="field" placeholder="搜索灵感、正文或标签…"><select id="ideaFilter" class="field" style="max-width:150px"><option value="">全部状态</option><option>刚拾到</option><option>待整理</option><option>酝酿中</option><option>已发展</option><option>搁置</option></select><button class="primary" id="newIdea">＋ 记录灵感</button></div><div id="ideaList" class="list"></div></section>
  <section id="page-topics" class="hidden"><div class="toolbar"><input id="topicSearch" class="field" placeholder="搜索选题、切入点或标题钩子…"><select id="topicFilter" class="field" style="max-width:150px"><option value="">全部状态</option><option>待筛选</option><option>待研究</option><option>已立项</option><option>写作中</option><option>已完成</option><option>暂缓</option></select><button class="primary" id="newTopic">＋ 新建选题</button></div><div id="topicList" class="list"></div></section>
@@ -143,7 +411,22 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=d=>new Date(d).toLocaleDateString('zh-CN',{month:'short',day:'numeric'});
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2200)}
 function tagsHTML(v){return (v||'').split(/[,，、]/).filter(Boolean).map(t=>'<span class="tag">'+esc(t.trim())+'</span>').join('')}
-function card(x){const desc=x.type==='topic'?(x.angle||x.hook||''):x.body||x.note||'';const extra=x.type==='topic'?'<button data-create-article-from-topic="'+esc(x.id)+'">转为文章</button>':x.type==='idea'?'<button data-create-topic-from-idea="'+esc(x.id)+'">发展为选题</button>':'';return '<article class="entry"><div style="min-width:0;flex:1"><h4>'+esc(x.title||'未命名')+'</h4><p>'+esc(desc)+'</p><div class="meta">'+esc(x.status||x.category||'')+' · '+fmt(x.updatedAt||x.createdAt)+'</div>'+tagsHTML(x.tags)+'</div><div class="actions">'+extra+'<button data-edit="'+esc(x.id)+'">编辑</button></div></article>'}
+function card(record){
+ const description=record.type==='topic'?(record.angle||record.hook||''):record.body||record.note||'';
+ const id=esc(record.id);
+ const related=records.find(row=>(row.accountId||'default')===currentAccountId&&
+  ((record.type==='topic'&&row.type==='idea'&&(record.linkedIdeaIds||[]).includes(row.id))||
+   (record.type==='article'&&row.type==='topic'&&row.id===record.topicId)));
+ const source=related?'<span class="record-source">'+(record.type==='topic'?'关联灵感':'来源选题')+'　'+esc(related.title)+'</span>':'';
+ const status=record.status||record.category;
+ const extra=record.type==='topic'?'<button data-create-article-from-topic="'+id+'">转为文章</button>':
+  record.type==='idea'?'<button data-create-topic-from-idea="'+id+'">发展为选题</button>':'';
+ return '<article class="entry"><div class="entry-copy"><h4>'+esc(record.title||'未命名')+'</h4><p>'+esc(description)+'</p>'+
+  '<div class="meta entry-meta">'+(status?'<span class="record-status">'+esc(status)+'</span>':'')+
+  '<span>'+fmt(record.updatedAt||record.createdAt)+'</span>'+source+'</div>'+tagsHTML(record.tags)+'</div>'+
+  '<div class="actions">'+extra+'<button data-edit="'+id+'">编辑</button></div></article>';
+}
+
 function renderAccountControls(){
  const sorted=[...accounts].sort((a,b)=>(a.id==='default'?-1:b.id==='default'?1:(a.name||'').localeCompare(b.name||'','zh-CN')));
  $('accountSelect').innerHTML=sorted.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>').join('');
@@ -187,7 +470,14 @@ const tq=$('topicSearch').value.toLowerCase(),tf=$('topicFilter').value;$('topic
 const aq=$('articleSearch').value.toLowerCase(),af=$('articleFilter').value;$('articleList').innerHTML=arts.filter(x=>(!af||x.status===af)&&(!aq||(x.title+x.body+x.tags).toLowerCase().includes(aq))).map(card).join('')||'<div class="empty">还没有文章。可以从灵感里发展，也可以直接新建。</div>';
 const mq=$('materialSearch').value.toLowerCase();$('materialList').innerHTML=mats.filter(x=>!mq||(x.title+x.note+x.tags).toLowerCase().includes(mq)).map(card).join('')||'<div class="empty">把读到的句子、看到的画面、遇见的人，慢慢收进来。</div>';
 renderCalendar();renderTrash();$('storageStatus').textContent='本地数据库已就绪';$('backupInfo').textContent='最近备份建议：每次集中写作后导出一次。';}
-function go(page){document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));['home','ideas','topics','calendar','articles','library','accounts','trash'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==page));const titles={home:'今天，拾起一点什么',ideas:'灵感收集',topics:'选题策划室',calendar:'创作日历',articles:'文章工作室',library:'素材图书馆',accounts:'账号管理',trash:'文章回收站'};$('pageTitle').textContent=titles[page];$('quickAdd').style.display=['accounts','trash'].includes(page)?'none':'';$('quickAdd').textContent=page==='articles'||page==='calendar'?'＋ 新建文章':page==='library'?'＋ 收录素材':page==='topics'?'＋ 新建选题':'＋ 新建灵感';$('quickAdd').onclick=()=>openEditor(page==='articles'||page==='calendar'?'article':page==='library'?'material':page==='topics'?'topic':'idea')}
+function go(page){
+ const app=document.querySelector('.app');
+ app.dataset.currentPage=page;
+ app.querySelectorAll('.nav button').forEach(button=>{
+  const active=button.dataset.page===page;
+  button.classList.toggle('active',active);
+  if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+ });['home','ideas','topics','calendar','articles','library','accounts','trash'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==page));const titles={home:'今天，拾起一点什么',ideas:'灵感收集',topics:'选题策划室',calendar:'创作日历',articles:'文章工作室',library:'素材图书馆',accounts:'账号管理',trash:'文章回收站'};$('pageTitle').textContent=titles[page];$('quickAdd').style.display=['accounts','trash'].includes(page)?'none':'';$('quickAdd').textContent=page==='articles'||page==='calendar'?'＋ 新建文章':page==='library'?'＋ 收录素材':page==='topics'?'＋ 新建选题':'＋ 新建灵感';$('quickAdd').onclick=()=>openEditor(page==='articles'||page==='calendar'?'article':page==='library'?'material':page==='topics'?'topic':'idea')}
 window.addEventListener('focus',()=>{if(db)refreshRecords().catch(()=>{})});
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{go(b.dataset.page);if(b.dataset.page==='trash'&&db)refreshRecords().catch(()=>toast('无法刷新回收站'))});document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 async function openEditor(type,id){
@@ -216,11 +506,16 @@ async function openEditor(type,id){
  let fields='<label class="label">标题<input class="field" name="title" required maxlength="160" value="'+esc(x.title||'')+'" placeholder="'+(isIdea?'一个片刻、一句对话…':isTopic?'先写下一个值得展开的问题':isArticle?'给这篇文章一个暂定标题':'素材名称')+'"></label>';
  if(isIdea)fields+='<div class="form-row"><label class="label">状态<select class="field" name="status">'+['刚拾到','待整理','酝酿中','已发展','搁置'].map(v=>'<option '+(x.status===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="label">标签<input class="field" name="tags" value="'+esc(x.tags||'')+'" placeholder="人物，场景，念头"></label></div><label class="label">记录<textarea class="field" name="body" placeholder="先不要急着解释它。把看到的、听到的、想到的留下来…">'+esc(x.body||'')+'</textarea></label>';
  else if(isTopic){const ideaRecords=accountRecords().filter(r=>r.type==='idea');fields+='<div class="form-row"><label class="label">选题状态<select class="field" name="status">'+['待筛选','待研究','已立项','写作中','已完成','暂缓'].map(v=>'<option '+((x.status||'待筛选')===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="label">栏目 / 内容系列<input class="field" name="project" value="'+esc(x.project||'')+'" placeholder="例如：人物观察 / 短篇系列"></label></div><label class="label">计划日期<input class="field" type="date" name="plannedDate" value="'+esc(x.plannedDate||'')+'"></label><label class="label">标签<input class="field" name="tags" value="'+esc(x.tags||'')+'" placeholder="人生，观察，物件"></label><label class="label">核心切入点<textarea class="field" name="angle" placeholder="这篇内容准备从哪个微小的入口进入？它真正想讨论什么？">'+esc(x.angle||'')+'</textarea></label><label class="label">标题与开头钩子<textarea class="field" name="hook" placeholder="先记下几个标题、第一句话或吸引读者的切口…">'+esc(x.hook||'')+'</textarea></label><label class="label">关联灵感 <span class="muted">可以把多个灵感汇聚到同一个选题</span><div class="idea-links" id="linkedIdeas">'+(ideaRecords.length?ideaRecords.map(i=>'<label class="idea-choice"><input type="checkbox" name="linkedIdeaIds" value="'+esc(i.id)+'" '+((x.linkedIdeaIds||[]).includes(i.id)?'checked':'')+'><span>'+esc(i.title||'未命名灵感')+'</span></label>').join(''):'<span class="muted">还没有灵感记录，可以先保存选题，之后再关联。</span>')+'</div></label>'}
- else if(isArticle){const ideaRecords=accountRecords().filter(r=>r.type==='idea'),topicRecords=accountRecords().filter(r=>r.type==='topic');fields+='<div class="form-row"><label class="label">文章状态<select class="field" name="status">'+['构思中','写作中','修改中','待发布','已发布'].map(v=>'<option '+((x.status||'写作中')===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="label">栏目 / 内容系列<input class="field" name="category" value="'+esc(x.category||'')+'" placeholder="例如：人物观察 / 短篇系列"></label></div><label class="label">标签<input class="field" name="tags" value="'+esc(x.tags||'')+'" placeholder="选题，短篇，随笔"></label><label class="label">来源选题<select class="field" name="topicId"><option value="">独立创作 / 暂不关联</option>'+topicRecords.map(t=>'<option value="'+esc(t.id)+'" '+(x.topicId===t.id?'selected':'')+' >'+esc(t.title)+'</option>').join('')+'</select></label><label class="label">关联灵感 <span class="muted">可多选，灵感原文不会被移动或修改</span><div class="idea-links" id="linkedIdeas">'+(ideaRecords.length?ideaRecords.map(i=>'<label class="idea-choice"><input type="checkbox" name="linkedIdeaIds" value="'+esc(i.id)+'" '+((x.linkedIdeaIds||[]).includes(i.id)?'checked':'')+'><span>'+esc(i.title||'未命名灵感')+'</span></label>').join(''):'<span class="muted">还没有灵感记录，可以先保存文章，之后再关联。</span>')+'</div></label><label class="label">正文<textarea class="field article-body" name="body" placeholder="从一个具体的瞬间开始……\n\n先写下来，不必急着写好。">'+esc(x.body||'')+'</textarea></label><div class="article-stats" id="articleStats">正文 0 字 · 约 1 分钟阅读</div><details class="version-box"><summary>发布信息（选填）</summary><div class="form" style="margin-top:12px"><div class="form-row"><label class="label">发布平台<input class="field" name="publishPlatform" value="'+esc(x.publishPlatform||'')+'" placeholder="例如：微信公众号 / B站"></label><label class="label">发布日期<input class="field" type="date" name="publishDate" value="'+esc(x.publishDate||'')+'"></label></div><label class="label">发布链接<input class="field" name="publishUrl" value="'+esc(x.publishUrl||'')+'" placeholder="发布后的文章链接（可选）"></label></div></details><details class="version-box"><summary>版本记录（保留最近 30 个版本）</summary><div class="version-list" id="versionList"></div><section id="versionPreview" class="panel hidden" aria-label="历史版本预览"><h4 id="previewTitle"></h4><div class="meta" id="previewMeta"></div><p id="previewBody" style="white-space:pre-wrap;overflow-wrap:anywhere"></p><button type="button" class="secondary" id="backToDraft">返回当前草稿</button> <button type="button" class="secondary" id="restoreVersion">恢复此版本</button></section></details><details class="version-box"><summary>作品生长记录</summary><div class="timeline" id="articleTimeline">正在读取创作轨迹…</div></details>'}
+ else if(isArticle){const ideaRecords=accountRecords().filter(r=>r.type==='idea'),topicRecords=accountRecords().filter(r=>r.type==='topic');fields='<div class="writing-manuscript">'+fields+'<label class="label">正文<textarea class="field article-body" name="body" placeholder="从一个具体的瞬间开始……\n\n先写下来，不必急着写好。">'+esc(x.body||'')+'</textarea></label><div class="article-stats" id="articleStats">正文 0 字 · 约 1 分钟阅读</div></div><aside class="writing-tools" aria-label="文章资料与协作"><div class="form-row"><label class="label">文章状态<select class="field" name="status">'+['构思中','写作中','修改中','待发布','已发布'].map(v=>'<option '+((x.status||'写作中')===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="label">栏目 / 内容系列<input class="field" name="category" value="'+esc(x.category||'')+'" placeholder="例如：人物观察 / 短篇系列"></label></div><label class="label">标签<input class="field" name="tags" value="'+esc(x.tags||'')+'" placeholder="选题，短篇，随笔"></label><label class="label">来源选题<select class="field" name="topicId"><option value="">独立创作 / 暂不关联</option>'+topicRecords.map(t=>'<option value="'+esc(t.id)+'" '+(x.topicId===t.id?'selected':'')+' >'+esc(t.title)+'</option>').join('')+'</select></label><label class="label">关联灵感 <span class="muted">可多选，灵感原文不会被移动或修改</span><div class="idea-links" id="linkedIdeas">'+(ideaRecords.length?ideaRecords.map(i=>'<label class="idea-choice"><input type="checkbox" name="linkedIdeaIds" value="'+esc(i.id)+'" '+((x.linkedIdeaIds||[]).includes(i.id)?'checked':'')+'><span>'+esc(i.title||'未命名灵感')+'</span></label>').join(''):'<span class="muted">还没有灵感记录，可以先保存文章，之后再关联。</span>')+'</div></label><details class="version-box"><summary>发布信息（选填）</summary><div class="form" style="margin-top:12px"><div class="form-row"><label class="label">发布平台<input class="field" name="publishPlatform" value="'+esc(x.publishPlatform||'')+'" placeholder="例如：微信公众号 / B站"></label><label class="label">发布日期<input class="field" type="date" name="publishDate" value="'+esc(x.publishDate||'')+'"></label></div><label class="label">发布链接<input class="field" name="publishUrl" value="'+esc(x.publishUrl||'')+'" placeholder="发布后的文章链接（可选）"></label></div></details><details class="version-box"><summary>版本记录（保留最近 30 个版本）</summary><div class="version-list" id="versionList"></div><section id="versionPreview" class="panel hidden" aria-label="历史版本预览"><h4 id="previewTitle"></h4><div class="meta" id="previewMeta"></div><p id="previewBody" style="white-space:pre-wrap;overflow-wrap:anywhere"></p><button type="button" class="secondary" id="backToDraft">返回当前草稿</button> <button type="button" class="secondary" id="restoreVersion">恢复此版本</button></section></details><details class="version-box"><summary>作品生长记录</summary><div class="timeline" id="articleTimeline">正在读取创作轨迹…</div></details></aside>'}
  else fields+='<div class="form-row"><label class="label">素材类型<select class="field" name="category">'+['阅读','观看','人物','知识','视觉','语言','其他'].map(v=>'<option '+(x.category===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="label">标签<input class="field" name="tags" value="'+esc(x.tags||'')+'" placeholder="主题、作者、关键词"></label></div><label class="label">来源 / 链接<input class="field" name="source" value="'+esc(x.source||'')+'" placeholder="书名、网址、出处…"></label><label class="label">摘录与笔记<textarea class="field" name="note" placeholder="值得留下的内容…">'+esc(x.note||'')+'</textarea></label>';
  if(isTopic)fields+='<input type="hidden" name="inspirationDirection" value="'+esc(x.inspirationDirection||'')+'">';
  $('formFields').innerHTML=fields;
+ const collaboration=$('collaborationPanel');
+ if(isArticle)$('formFields').querySelector('.writing-tools').prepend(collaboration);
+ else $('editForm').before(collaboration);
  showCollaboration(original);
+ // Keep unsubmitted feedback inputs outside manuscript form submission, even in its visual rail.
+ if(isArticle)collaboration.querySelectorAll('input, textarea').forEach(field=>field.setAttribute('form','collaboration'));
  $('dialog').classList.toggle('article-dialog',isArticle);
  if(isArticle){
   $('versionList').innerHTML=currentVersions.length?currentVersions.map(v=>'<div class="version-item"><span>'+esc(fmt(v.createdAt))+' · '+esc((v.body||'').replace(/\s/g,'').length+' 字')+'</span><button type="button" data-preview-version="'+esc(v.id)+'">查看版本</button></div>').join(''):'<span class="muted">还没有历史版本。文章修改并保存后，会自动保留修改前的版本。</span>';
@@ -247,8 +542,8 @@ function writeDraft(fields){
   else storeDraft(tx,fields);
  })
 }
-async function autosaveDraft(){
- if(!draftKey||$('dialog').inert)return;
+async function autosaveDraft(event){
+ if(event?.target.closest('#collaborationPanel')||!draftKey||$('dialog').inert)return;
  const revision=++draftRevision;
  draftDirty=true;
  $('autosaveStatus').textContent='正在保存草稿…';
@@ -265,6 +560,7 @@ function resetEditor(){
  document.querySelector('.app').inert=false;
  $('modal').classList.remove('open');
  resetCollaboration();
+ $('editForm').before($('collaborationPanel'));
  $('formFields').replaceChildren();$('autosaveStatus').textContent='';
  currentType=null;lastEditedField=null;editingId=null;draftKey=null;legacyDraftKey=null;currentVersions=[];draftDirty=false;
 }
