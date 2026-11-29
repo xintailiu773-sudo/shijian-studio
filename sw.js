@@ -1,5 +1,5 @@
-const CACHE = 'shijian-shell-v10';
-const FILES = ['./', './index.html', './manifest.json'];
+const CACHE = 'shijian-shell-v11';
+const FILES = ['./', './index.html', './manifest.json', './collaboration.js'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES)).then(() => self.skipWaiting()));
 });

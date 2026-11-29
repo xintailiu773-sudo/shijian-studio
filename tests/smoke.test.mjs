@@ -9,7 +9,8 @@ const root = dirname(fileURLToPath(import.meta.url));
 const html = readFileSync(join(root, '..', 'index.html'), 'utf8');
 const scriptMatch = html.match(/<script>([\s\S]*?)<\/script>/);
 assert.ok(scriptMatch, 'index.html should contain the application script');
-const script = scriptMatch[1];
+const collaboration = readFileSync(join(root, '..', 'collaboration.js'), 'utf8');
+const script = scriptMatch[1] + '\n' + collaboration;
 const staticMarkup = html.split('<script>')[0];
 const ids = [...staticMarkup.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
 const selectors = [...script.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]);
@@ -48,4 +49,10 @@ test('full backup and restore cover accounts, records, drafts, versions, and eve
   assert.match(script, /accounts,records,drafts,versions,events/);
   assert.match(script, /backupTables=\[ACCOUNTS,STORE,DRAFTS,VERSIONS,EVENTS\]/);
   assert.match(script, /tx\.objectStore\(table\)\.add\(row\)/);
+});
+
+test('manual collaboration is loaded and included in the offline shell', () => {
+  const worker = readFileSync(join(root, '..', 'sw.js'), 'utf8');
+  assert.match(staticMarkup, /<script src="\.\/collaboration\.js"><\/script>/);
+  assert.match(worker, /'\.\/collaboration\.js'/);
 });
