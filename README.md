@@ -37,6 +37,12 @@
 node --test tests/smoke.test.mjs
 ```
 
+账号隔离与草稿保护另有本地 Chromium 回归测试，使用临时浏览器配置和虚构记录。需要 Python 3、Python Playwright 和 Chromium。已有系统 Chromium 时可直接运行，其他安装位置可用 `CHROMIUM_PATH` 指定。
+
+```bash
+python tests/editor_regression.py -v
+```
+
 ## 本地运行
 
 可直接用现代浏览器打开 index.html 进行基本体验。若要测试 Service Worker / PWA 离线能力，请通过 HTTPS 静态站点或本地开发服务器访问。

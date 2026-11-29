@@ -45,37 +45,102 @@
  <section id="page-topics" class="hidden"><div class="toolbar"><input id="topicSearch" class="field" placeholder="搜索选题、切入点或标题钩子…"><select id="topicFilter" class="field" style="max-width:150px"><option value="">全部状态</option><option>待筛选</option><option>待研究</option><option>已立项</option><option>写作中</option><option>已完成</option><option>暂缓</option></select><button class="primary" id="newTopic">＋ 新建选题</button></div><div id="topicList" class="list"></div></section>
  <section id="page-calendar" class="hidden"><div class="toolbar calendar-toolbar"><button class="secondary" id="calendarPrev" aria-label="上个月">‹</button><button class="secondary" id="calendarToday">今天</button><strong id="calendarMonthLabel" class="calendar-month-label"></strong><button class="secondary" id="calendarNext" aria-label="下个月">›</button><select id="calendarFilter" class="field" style="max-width:125px"><option value="all">全部计划</option><option value="topic">只看选题</option><option value="article">只看文章</option></select><select id="calendarAddType" class="field" style="max-width:125px"><option value="topic">添加选题</option><option value="article">添加文章</option></select></div><div class="calendar-weekdays"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div><div id="calendarGrid" class="calendar-grid"></div><p class="calendar-empty-note">选题按「计划日期」显示，文章按「发布日期」显示。点击日期旁的 ＋，即可把新计划放进日历。</p></section>
  <section id="page-articles" class="hidden"><div class="toolbar"><input id="articleSearch" class="field" placeholder="搜索文章标题或正文…"><select id="articleFilter" class="field" style="max-width:150px"><option value="">全部状态</option><option>构思中</option><option>写作中</option><option>修改中</option><option>待发布</option><option>已发布</option></select><button class="primary" id="newArticle">＋ 新建文章</button></div><div id="articleList" class="list"></div></section>
- <section id="page-library" class="hidden"><div class="toolbar"><input id="materialSearch" class="field" placeholder="搜索素材名称、笔记或标签…"><button class="primary" id="newMaterial">＋ 收录素材</button></div><div id="materialList" class="list"></div><div class="panel" style="margin-top:22px"><h3>数据与备份</h3><p class="muted" style="line-height:1.8">所有记录保存在当前浏览器的本地数据库中。建议定期导出备份，并妥善保存到自己的 iCloud Drive 或其他位置。换设备时，可在另一台设备导入备份。</p><div class="toolbar"><button class="secondary" id="exportData">导出完整备份（JSON）</button><button class="secondary" id="importData">导入备份</button><button class="secondary" id="exportMarkdown">导出文章（Markdown）</button><input type="file" id="importFile" accept="application/json" class="hidden"></div><div class="muted" id="backupInfo" style="font-size:12px"></div></div></section>
+ <section id="page-library" class="hidden"><div class="toolbar"><input id="materialSearch" class="field" placeholder="搜索素材名称、笔记或标签…"><button class="primary" id="newMaterial">＋ 收录素材</button></div><div id="materialList" class="list"></div><div class="panel" style="margin-top:22px"><h3>数据与备份</h3><p class="muted" style="line-height:1.8">所有记录保存在当前浏览器的本地数据库中。建议定期导出备份，并妥善保存到自己的 iCloud Drive 或其他位置。换设备时，可在另一台设备导入备份。</p><div class="toolbar"><button class="secondary" id="exportData">导出全部账号备份（JSON）</button><button class="secondary" id="importData">导入备份</button><button class="secondary" id="exportMarkdown">导出文章（Markdown）</button><input type="file" id="importFile" accept="application/json" class="hidden"></div><div class="muted" id="backupInfo" style="font-size:12px"></div></div></section>
  <section id="page-accounts" class="hidden"><div class="panel"><div class="panel-head"><h3>你的创作空间</h3><span class="muted" style="font-size:12px">彼此独立，互不混淆</span></div><p class="muted" style="line-height:1.8;margin:0">每个账号拥有独立的灵感、选题、文章和素材。切换账号只改变当前视图，不会移动或删除任何内容。暂时不提供删除账号，避免误删作品。</p></div><form id="accountForm" class="panel hidden"><div class="panel-head"><h3 id="accountFormTitle">新建账号</h3><button type="button" class="secondary" id="cancelAccountForm">取消</button></div><div class="form-row"><label class="label">账号名称<input class="field" id="accountName" maxlength="40" required placeholder="例如：人物观察 / 短篇系列"></label><div class="form-actions" style="align-items:end"><button type="submit" class="primary">保存账号</button></div></div><input type="hidden" id="accountId"></form><div class="toolbar"><button class="primary" id="newAccount">＋ 新建账号</button></div><div id="accountList" class="list"></div></section>
 </main>
 </div>
 <div class="modal" id="modal"><div class="dialog" id="dialog"><div class="dialog-head"><h3 id="modalTitle">记录灵感</h3><button class="close" id="closeModal" aria-label="关闭">×</button></div><div class="meta" id="autosaveStatus" aria-live="polite">输入内容后自动保存在此设备</div><form id="editForm" class="form"><div id="formFields"></div><div class="form-actions"><button type="button" class="secondary danger hidden" id="deleteItem">删除</button><div style="margin-left:auto;display:flex;gap:8px"><button type="button" class="secondary" id="cancelEdit">暂存并关闭</button><button type="submit" class="primary">保存</button></div></div></form></div></div>
 <div class="toast" id="toast"></div>
 <script>
-const DB_NAME='shijian-local-v1', DB_VERSION=5, STORE='records', DRAFTS='drafts', VERSIONS='versions', EVENTS='events', ACCOUNTS='accounts'; let db, currentType='idea', editingId=null, draftKey=null, legacyDraftKey=null, currentEditorAccountId='default', currentAccountId='default', accounts=[], calendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1), draftTimer=null, draftDirty=false, draftWrite=Promise.resolve(), records=[], currentVersions=[], currentEvents=[];
+const DB_NAME='shijian-local-v1', DB_VERSION=6, STORE='records', DRAFTS='drafts', VERSIONS='versions', EVENTS='events', ACCOUNTS='accounts';
+let db, currentAccountId='default', accounts=[], records=[], recordRequest=0, recordsReady=Promise.resolve();
+let currentType, editingId, draftKey, legacyDraftKey, lastEditedField, currentVersions=[], editorRequest=0, draftDirty=false, draftRevision=0;
+let calendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
 const $=id=>document.getElementById(id);
 const today=new Date(); $('today').textContent=today.toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
-function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,DB_VERSION);req.onupgradeneeded=()=>{const d=req.result;if(!d.objectStoreNames.contains(STORE)){const s=d.createObjectStore(STORE,{keyPath:'id'});s.createIndex('type','type')}if(!d.objectStoreNames.contains(DRAFTS))d.createObjectStore(DRAFTS,{keyPath:'key'});if(!d.objectStoreNames.contains(VERSIONS))d.createObjectStore(VERSIONS,{keyPath:'id'});if(!d.objectStoreNames.contains(EVENTS))d.createObjectStore(EVENTS,{keyPath:'id'});if(!d.objectStoreNames.contains(ACCOUNTS))d.createObjectStore(ACCOUNTS,{keyPath:'id'})};req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
-function tx(mode,fn){return new Promise((resolve,reject)=>{const t=db.transaction(STORE,mode),s=t.objectStore(STORE);let result;fn(s,v=>result=v);t.oncomplete=()=>resolve(result);t.onerror=()=>reject(t.error)})}
-const all=()=>tx('readonly',(s,set)=>{const r=s.getAll();r.onsuccess=()=>set(r.result)});
-const put=x=>tx('readwrite',s=>s.put(x));
-const remove=id=>tx('readwrite',s=>s.delete(id));
-const accountTx=(mode,fn)=>new Promise((resolve,reject)=>{const t=db.transaction(ACCOUNTS,mode),s=t.objectStore(ACCOUNTS);let result;fn(s,v=>result=v);t.oncomplete=()=>resolve(result);t.onerror=()=>reject(t.error)});
-const allAccounts=()=>accountTx('readonly',(s,set)=>{const r=s.getAll();r.onsuccess=()=>set(r.result)});
-const putAccount=a=>accountTx('readwrite',s=>s.put(a));
+function openDB(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open(DB_NAME,DB_VERSION);
+  req.onupgradeneeded=()=>{
+   const database=req.result;
+   for(const [name,keyPath] of [[STORE,'id'],[DRAFTS,'key'],[VERSIONS,'id'],[EVENTS,'id'],[ACCOUNTS,'id']]){
+    const store=database.objectStoreNames.contains(name)?req.transaction.objectStore(name):database.createObjectStore(name,{keyPath});
+    const history=name===VERSIONS||name===EVENTS;
+    if(name===STORE&&!store.indexNames.contains('type'))store.createIndex('type','type');
+    if(name===ACCOUNTS)continue;
+    if(history)store.createIndex('accountArticle',['accountId','articleId']);
+    if(name===STORE){
+     store.createIndex('accountId','accountId');
+     store.createIndex('accountRecord',['accountId','id']);
+    }
+    if(name===DRAFTS)store.createIndex('accountDraft',['accountId','key']);
+
+    // Before v6, history belonged to its parent article. Leave orphan history in full backups.
+    const cursor=store.openCursor();
+    cursor.onsuccess=()=>{
+     const row=cursor.result;
+     if(!row)return;
+     if(!row.value.accountId&&history){
+      const parent=req.transaction.objectStore(STORE).get(row.value.articleId);
+      parent.onsuccess=()=>{
+       if(parent.result?.type==='article')row.update({...row.value,accountId:parent.result.accountId||'default'});
+       row.continue();
+      };
+     }else{
+      if(!row.value.accountId)row.update({...row.value,accountId:'default'});
+      row.continue();
+     }
+    };
+   }
+  };
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error);
+  req.onblocked=()=>{$('storageStatus').textContent='请关闭其他拾间标签页以完成本地数据库升级'};
+ })
+}
+function readStore(name,query){
+ return new Promise((resolve,reject)=>{
+  const request=query(db.transaction(name).objectStore(name));
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ })
+}
+function writeStores(names,change){
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(names,'readwrite');
+  tx.oncomplete=()=>resolve();
+  tx.onabort=()=>reject(tx.error||new Error('本地写入已中止'));
+  try{change(tx)}catch(error){tx.abort();reject(error)}
+ })
+}
+const writeOne=(name,value)=>writeStores([name],tx=>tx.objectStore(name).put(value));
+const all=()=>readStore(STORE,s=>s.getAll());
+const put=x=>writeOne(STORE,x);
+const allAccounts=()=>readStore(ACCOUNTS,s=>s.getAll());
+const putAccount=a=>writeOne(ACCOUNTS,a);
+const allDrafts=()=>readStore(DRAFTS,s=>s.getAll());
+const getDraft=(key,accountId)=>readStore(DRAFTS,s=>s.index('accountDraft').get([accountId,key]));
+const putDraft=d=>writeOne(DRAFTS,{...d,accountId:d.accountId||'default'});
+const allVersions=()=>readStore(VERSIONS,s=>s.getAll());
+const allEvents=()=>readStore(EVENTS,s=>s.getAll());
+async function importHistory(store,row){
+ if(!row.accountId){
+  const parent=await readStore(STORE,s=>s.get(row.articleId));
+  if(parent?.type==='article')row={...row,accountId:parent.accountId};
+ }
+ await writeOne(store,row);
+}
 function accountRecords(){return records.filter(r=>(r.accountId||'default')===currentAccountId)}
-const draftTx=(mode,fn)=>new Promise((resolve,reject)=>{const t=db.transaction(DRAFTS,mode),s=t.objectStore(DRAFTS);let result;fn(s,v=>result=v);t.oncomplete=()=>resolve(result);t.onerror=()=>reject(t.error)});
-const getDraft=key=>draftTx('readonly',(s,set)=>{const r=s.get(key);r.onsuccess=()=>set(r.result)});
-const allDrafts=()=>draftTx('readonly',(s,set)=>{const r=s.getAll();r.onsuccess=()=>set(r.result)});
-const putDraft=d=>draftTx('readwrite',s=>s.put(d));
-const removeDraft=key=>draftTx('readwrite',s=>s.delete(key));
-const versionTx=(mode,fn)=>new Promise((resolve,reject)=>{const t=db.transaction(VERSIONS,mode),s=t.objectStore(VERSIONS);let result;fn(s,v=>result=v);t.oncomplete=()=>resolve(result);t.onerror=()=>reject(t.error)});
-const allVersions=()=>versionTx('readonly',(s,set)=>{const r=s.getAll();r.onsuccess=()=>set(r.result)});
-const putVersion=v=>versionTx('readwrite',s=>s.put(v));
-const removeVersion=id=>versionTx('readwrite',s=>s.delete(id));
-const eventTx=(mode,fn)=>new Promise((resolve,reject)=>{const t=db.transaction(EVENTS,mode),s=t.objectStore(EVENTS);let result;fn(s,v=>result=v);t.oncomplete=()=>resolve(result);t.onerror=()=>reject(t.error)});
-const allEvents=()=>eventTx('readonly',(s,set)=>{const r=s.getAll();r.onsuccess=()=>set(r.result)});
-const putEvent=e=>eventTx('readwrite',s=>s.put(e));
+async function refreshRecords(){
+ const request=++recordRequest;
+ recordsReady=readStore(STORE,s=>s.index('accountId').getAll(currentAccountId));
+ const scoped=await recordsReady;
+ if(request===recordRequest){records=scoped;render()}
+}
+function articleHistory(store,id,accountId){
+ return readStore(store,s=>s.index('accountArticle').getAll([accountId,id])).then(rows=>
+  rows.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)));
+}
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=d=>new Date(d).toLocaleDateString('zh-CN',{month:'short',day:'numeric'});
@@ -86,7 +151,7 @@ function renderAccountControls(){
  const sorted=[...accounts].sort((a,b)=>(a.id==='default'?-1:b.id==='default'?1:(a.name||'').localeCompare(b.name||'','zh-CN')));
  $('accountSelect').innerHTML=sorted.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>').join('');
  $('accountSelect').value=currentAccountId;
- $('accountList').innerHTML=sorted.map(a=>{const count=records.filter(r=>(r.accountId||'default')===a.id).length;const current=a.id===currentAccountId;return '<article class="entry"><div style="min-width:0;flex:1"><h4>'+esc(a.name)+'</h4><p>'+count+' 条创作记录 · 灵感、选题、文章与素材</p><div class="meta">'+(a.id==='default'?'默认空间':'独立创作空间')+(current?' · 当前正在使用':'')+'</div></div><div class="actions">'+(current?'<span class="tag">当前空间</span>':'<button data-account-switch="'+esc(a.id)+'">切换</button>')+'<button data-account-rename="'+esc(a.id)+'">重命名</button></div></article>'}).join('')||'<div class="empty">还没有创作空间。</div>';
+ $('accountList').innerHTML=sorted.map(a=>{const current=a.id===currentAccountId;return '<article class="entry"><div style="min-width:0;flex:1"><h4>'+esc(a.name)+'</h4><p>'+(current?records.length+' 条创作记录 · ':'')+'灵感、选题、文章与素材</p><div class="meta">'+(a.id==='default'?'默认空间':'独立创作空间')+(current?' · 当前正在使用':'')+'</div></div><div class="actions">'+(current?'<span class="tag">当前空间</span>':'<button data-account-switch="'+esc(a.id)+'">切换</button>')+'<button data-account-rename="'+esc(a.id)+'">重命名</button></div></article>'}).join('')||'<div class="empty">还没有创作空间。</div>';
 }
 function openAccountForm(id){
  const account=id?accounts.find(a=>a.id===id):null;
@@ -97,11 +162,22 @@ function openAccountForm(id){
  $('accountName').focus();
 }
 async function switchAccount(id){
- if(!accounts.some(a=>a.id===id))return;
+ if(id===currentAccountId||!accounts.some(a=>a.id===id))return;
+ if(draftKey){
+  if(!await closeEditor()){$('accountSelect').value=currentAccountId;return}
+ }else resetEditor();
  currentAccountId=id;
+ records=[];
+ $('randomBox').textContent='你的旧灵感会在这里偶尔重新出现。';
+ for(const input of document.querySelectorAll('.toolbar input:not([type=file])'))input.value='';
+ for(const filter of ['ideaFilter','topicFilter','articleFilter','calendarFilter'])$(filter).selectedIndex=0;
+ $('accountForm').reset();$('accountForm').classList.add('hidden');
  try{localStorage.setItem('shijian-current-account',id)}catch(e){}
  render();
- toast('已切换到「'+(accounts.find(a=>a.id===id)?.name||'创作空间')+'」');
+ try{
+  await refreshRecords();
+  if(currentAccountId===id)toast('已切换到「'+accounts.find(a=>a.id===id).name+'」');
+ }catch(e){if(currentAccountId===id)$('storageStatus').textContent='读取当前账号失败，请刷新重试'}
 }
 function dateKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function renderCalendar(){const y=calendarMonth.getFullYear(),m=calendarMonth.getMonth(),first=new Date(y,m,1),start=new Date(y,m,1-first.getDay()),todayKey=dateKey(new Date()),filter=$('calendarFilter').value;const items=accountRecords().filter(x=>(x.type==='topic'&&x.plannedDate)||(x.type==='article'&&x.publishDate)).filter(x=>filter==='all'||x.type===filter);$('calendarMonthLabel').textContent=y+'年'+(m+1)+'月';$('calendarGrid').innerHTML=Array.from({length:42},(_,i)=>{const d=new Date(start);d.setDate(start.getDate()+i);const key=dateKey(d),dayItems=items.filter(x=>(x.type==='topic'?x.plannedDate:x.publishDate)===key);return '<div class="calendar-day '+(d.getMonth()!==m?'outside ':'')+(key===todayKey?'today':'')+'"><div class="calendar-day-head"><span class="calendar-day-number">'+d.getDate()+'</span><button class="calendar-add" data-calendar-add="'+key+'" title="添加到 '+key+'">＋</button></div><div class="calendar-items">'+dayItems.map(x=>'<button class="calendar-item '+(x.type==='article'?'article':'topic')+'" data-edit="'+esc(x.id)+'" title="'+esc(x.title)+'"><span class="calendar-item-kind">'+(x.type==='article'?'文章':'选题')+'</span>'+esc(x.title||'未命名')+'</button>').join('')+'</div></div>'}).join('')}
@@ -117,48 +193,206 @@ renderCalendar();$('storageStatus').textContent='本地数据库已就绪';$('ba
 function go(page){document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));['home','ideas','topics','calendar','articles','library','accounts'].forEach(p=>$('page-'+p).classList.toggle('hidden',p!==page));const titles={home:'今天，拾起一点什么',ideas:'灵感收集',topics:'选题策划室',calendar:'创作日历',articles:'文章工作室',library:'素材图书馆',accounts:'账号管理'};$('pageTitle').textContent=titles[page];$('quickAdd').style.display=page==='accounts'?'none':'';$('quickAdd').textContent=page==='articles'||page==='calendar'?'＋ 新建文章':page==='library'?'＋ 收录素材':page==='topics'?'＋ 新建选题':'＋ 新建灵感';$('quickAdd').onclick=()=>openEditor(page==='articles'||page==='calendar'?'article':page==='library'?'material':page==='topics'?'topic':'idea')}
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>go(b.dataset.page));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 async function openEditor(type,id){
- currentType=type;editingId=id||uid();const original=id?records.find(r=>r.id===id):{};currentEditorAccountId=original?.accountId||currentAccountId;draftKey=id?'edit:'+id:'new:'+currentEditorAccountId+':'+type;legacyDraftKey=null;draftDirty=false;
- let x={...(original||{})},draft=null;
- try{draft=await getDraft(draftKey);if(!draft&&!id&&currentEditorAccountId==='default'){legacyDraftKey='new:'+type;draft=await getDraft(legacyDraftKey)}if(draft&&draft.fields){x={...x,...draft.fields};draftDirty=true}}catch(e){}
+ if(!db||draftKey)return false;
+ const request=++editorRequest, accountId=currentAccountId;
+ try{await recordsReady}catch(e){toast('读取当前账号失败，请刷新重试');return false}
+ if(request!==editorRequest)return false;
+ const original=id?records.find(r=>r.id===id&&r.type===type):null;
+ if(id&&!original)return false;
+ const key=id?'edit:'+accountId+':'+id:'new:'+accountId+':'+type;
+ const fallback=id?'edit:'+id:(accountId==='default'?'new:'+type:null);
+ let draft, legacy=null, versions=[], events=[];
+ try{
+  draft=await getDraft(key,accountId);
+  if(!draft&&fallback){
+   const previous=await getDraft(fallback,accountId);
+   if(previous?.type===type){draft=previous;legacy=fallback}
+  }
+  if(type==='article'&&id)[versions,events]=await Promise.all([articleHistory(VERSIONS,id,accountId),articleHistory(EVENTS,id,accountId)]);
+ }catch(e){if(request===editorRequest)toast('无法读取本地草稿或历史记录，请重试');return false}
+ if(request!==editorRequest||accountId!==currentAccountId)return false;
+ if(draft&&draft.type!==type){toast('草稿归属不一致，请检查本地备份');return false}
+ currentType=type;editingId=id||null;draftKey=key;legacyDraftKey=legacy;currentVersions=versions;
+ const x={...original,...draft?.fields};
  const isIdea=type==='idea',isTopic=type==='topic',isArticle=type==='article';$('modalTitle').textContent=(id?'编辑':'新建')+(isIdea?'灵感':isTopic?'选题':isArticle?'文章':'素材');$('deleteItem').classList.toggle('hidden',!id);
  let fields='<label class="label">标题<input class="field" name="title" required maxlength="160" value="'+esc(x.title||'')+'" placeholder="'+(isIdea?'一个片刻、一句对话…':isTopic?'先写下一个值得展开的问题':isArticle?'给这篇文章一个暂定标题':'素材名称')+'"></label>';
  if(isIdea)fields+='<div class="form-row"><label class="label">状态<select class="field" name="status">'+['刚拾到','待整理','酝酿中','已发展','搁置'].map(v=>'<option '+(x.status===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="label">标签<input class="field" name="tags" value="'+esc(x.tags||'')+'" placeholder="人物，场景，念头"></label></div><label class="label">记录<textarea class="field" name="body" placeholder="先不要急着解释它。把看到的、听到的、想到的留下来…">'+esc(x.body||'')+'</textarea></label>';
  else if(isTopic){const ideaRecords=accountRecords().filter(r=>r.type==='idea');fields+='<div class="form-row"><label class="label">选题状态<select class="field" name="status">'+['待筛选','待研究','已立项','写作中','已完成','暂缓'].map(v=>'<option '+((x.status||'待筛选')===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="label">栏目 / 内容系列<input class="field" name="project" value="'+esc(x.project||'')+'" placeholder="例如：人物观察 / 短篇系列"></label></div><label class="label">计划日期<input class="field" type="date" name="plannedDate" value="'+esc(x.plannedDate||'')+'"></label><label class="label">标签<input class="field" name="tags" value="'+esc(x.tags||'')+'" placeholder="人生，观察，物件"></label><label class="label">核心切入点<textarea class="field" name="angle" placeholder="这篇内容准备从哪个微小的入口进入？它真正想讨论什么？">'+esc(x.angle||'')+'</textarea></label><label class="label">标题与开头钩子<textarea class="field" name="hook" placeholder="先记下几个标题、第一句话或吸引读者的切口…">'+esc(x.hook||'')+'</textarea></label><label class="label">关联灵感 <span class="muted">可以把多个灵感汇聚到同一个选题</span><div class="idea-links" id="linkedIdeas">'+(ideaRecords.length?ideaRecords.map(i=>'<label class="idea-choice"><input type="checkbox" name="linkedIdeaIds" value="'+esc(i.id)+'" '+((x.linkedIdeaIds||[]).includes(i.id)?'checked':'')+'><span>'+esc(i.title||'未命名灵感')+'</span></label>').join(''):'<span class="muted">还没有灵感记录，可以先保存选题，之后再关联。</span>')+'</div></label>'}
- else if(isArticle){const ideaRecords=accountRecords().filter(r=>r.type==='idea'),topicRecords=accountRecords().filter(r=>r.type==='topic');fields+='<div class="form-row"><label class="label">文章状态<select class="field" name="status">'+['构思中','写作中','修改中','待发布','已发布'].map(v=>'<option '+((x.status||'写作中')===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="label">栏目 / 内容系列<input class="field" name="category" value="'+esc(x.category||'')+'" placeholder="例如：人物观察 / 短篇系列"></label></div><label class="label">标签<input class="field" name="tags" value="'+esc(x.tags||'')+'" placeholder="选题，短篇，随笔"></label><label class="label">来源选题<select class="field" name="topicId"><option value="">独立创作 / 暂不关联</option>'+topicRecords.map(t=>'<option value="'+esc(t.id)+'" '+(x.topicId===t.id?'selected':'')+' >'+esc(t.title)+'</option>').join('')+'</select></label><label class="label">关联灵感 <span class="muted">可多选，灵感原文不会被移动或修改</span><div class="idea-links" id="linkedIdeas">'+(ideaRecords.length?ideaRecords.map(i=>'<label class="idea-choice"><input type="checkbox" name="linkedIdeaIds" value="'+esc(i.id)+'" '+((x.linkedIdeaIds||[]).includes(i.id)?'checked':'')+'><span>'+esc(i.title||'未命名灵感')+'</span></label>').join(''):'<span class="muted">还没有灵感记录，可以先保存文章，之后再关联。</span>')+'</div></label><label class="label">正文<textarea class="field article-body" name="body" placeholder="从一个具体的瞬间开始……\n\n先写下来，不必急着写好。">'+esc(x.body||'')+'</textarea></label><div class="article-stats" id="articleStats">正文 0 字 · 约 1 分钟阅读</div><details class="version-box"><summary>发布信息（选填）</summary><div class="form" style="margin-top:12px"><div class="form-row"><label class="label">发布平台<input class="field" name="publishPlatform" value="'+esc(x.publishPlatform||'')+'" placeholder="例如：微信公众号 / B站"></label><label class="label">发布日期<input class="field" type="date" name="publishDate" value="'+esc(x.publishDate||'')+'"></label></div><label class="label">发布链接<input class="field" name="publishUrl" value="'+esc(x.publishUrl||'')+'" placeholder="发布后的文章链接（可选）"></label></div></details><details class="version-box"><summary>版本记录（保留最近 30 个版本）</summary><div class="version-list" id="versionList">正在读取版本记录…</div></details><details class="version-box"><summary>作品生长记录</summary><div class="timeline" id="articleTimeline">正在读取创作轨迹…</div></details>'}
+ else if(isArticle){const ideaRecords=accountRecords().filter(r=>r.type==='idea'),topicRecords=accountRecords().filter(r=>r.type==='topic');fields+='<div class="form-row"><label class="label">文章状态<select class="field" name="status">'+['构思中','写作中','修改中','待发布','已发布'].map(v=>'<option '+((x.status||'写作中')===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="label">栏目 / 内容系列<input class="field" name="category" value="'+esc(x.category||'')+'" placeholder="例如：人物观察 / 短篇系列"></label></div><label class="label">标签<input class="field" name="tags" value="'+esc(x.tags||'')+'" placeholder="选题，短篇，随笔"></label><label class="label">来源选题<select class="field" name="topicId"><option value="">独立创作 / 暂不关联</option>'+topicRecords.map(t=>'<option value="'+esc(t.id)+'" '+(x.topicId===t.id?'selected':'')+' >'+esc(t.title)+'</option>').join('')+'</select></label><label class="label">关联灵感 <span class="muted">可多选，灵感原文不会被移动或修改</span><div class="idea-links" id="linkedIdeas">'+(ideaRecords.length?ideaRecords.map(i=>'<label class="idea-choice"><input type="checkbox" name="linkedIdeaIds" value="'+esc(i.id)+'" '+((x.linkedIdeaIds||[]).includes(i.id)?'checked':'')+'><span>'+esc(i.title||'未命名灵感')+'</span></label>').join(''):'<span class="muted">还没有灵感记录，可以先保存文章，之后再关联。</span>')+'</div></label><label class="label">正文<textarea class="field article-body" name="body" placeholder="从一个具体的瞬间开始……\n\n先写下来，不必急着写好。">'+esc(x.body||'')+'</textarea></label><div class="article-stats" id="articleStats">正文 0 字 · 约 1 分钟阅读</div><details class="version-box"><summary>发布信息（选填）</summary><div class="form" style="margin-top:12px"><div class="form-row"><label class="label">发布平台<input class="field" name="publishPlatform" value="'+esc(x.publishPlatform||'')+'" placeholder="例如：微信公众号 / B站"></label><label class="label">发布日期<input class="field" type="date" name="publishDate" value="'+esc(x.publishDate||'')+'"></label></div><label class="label">发布链接<input class="field" name="publishUrl" value="'+esc(x.publishUrl||'')+'" placeholder="发布后的文章链接（可选）"></label></div></details><details class="version-box"><summary>版本记录（保留最近 30 个版本）</summary><div class="version-list" id="versionList"></div><section id="versionPreview" class="panel hidden" aria-label="历史版本预览"><h4 id="previewTitle"></h4><div class="meta" id="previewMeta"></div><p id="previewBody" style="white-space:pre-wrap;overflow-wrap:anywhere"></p><button type="button" class="secondary" id="backToDraft">返回当前草稿</button> <button type="button" class="secondary" id="restoreVersion">恢复此版本</button></section></details><details class="version-box"><summary>作品生长记录</summary><div class="timeline" id="articleTimeline">正在读取创作轨迹…</div></details>'}
  else fields+='<div class="form-row"><label class="label">素材类型<select class="field" name="category">'+['阅读','观看','人物','知识','视觉','语言','其他'].map(v=>'<option '+(x.category===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="label">标签<input class="field" name="tags" value="'+esc(x.tags||'')+'" placeholder="主题、作者、关键词"></label></div><label class="label">来源 / 链接<input class="field" name="source" value="'+esc(x.source||'')+'" placeholder="书名、网址、出处…"></label><label class="label">摘录与笔记<textarea class="field" name="note" placeholder="值得留下的内容…">'+esc(x.note||'')+'</textarea></label>';
- $('formFields').innerHTML=fields;$('dialog').classList.toggle('article-dialog',isArticle);if(isArticle){currentVersions=id?(await allVersions()).filter(v=>v.articleId===id).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)):[];currentEvents=id?(await allEvents()).filter(v=>v.articleId===id).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)):[];const vl=$('versionList');if(vl)vl.innerHTML=currentVersions.length?currentVersions.map(v=>'<div class="version-item"><span>'+esc(fmt(v.createdAt))+' · '+esc((v.body||'').replace(/\s/g,'').length+' 字')+'</span><button type="button" data-restore-version="'+esc(v.id)+'">恢复此版本</button></div>').join(''):'<span class="muted">还没有历史版本。文章修改并保存后，会自动保留修改前的版本。</span>';const tl=$('articleTimeline');if(tl)tl.innerHTML=currentEvents.length?currentEvents.map(v=>'<div class="timeline-item"><strong>'+esc(v.title)+'</strong><p>'+esc(v.detail||'')+'</p><time>'+new Date(v.createdAt).toLocaleString('zh-CN')+'</time></div>').join(''):'<span class="muted">作品的每一步变化都会记录在这里。</span>';updateArticleStats()}$('autosaveStatus').textContent=draft?'已恢复上次未完成的草稿 · '+fmt(draft.updatedAt):'输入内容后自动保存在此设备';$('modal').classList.add('open')
+ $('formFields').innerHTML=fields;
+ $('dialog').classList.toggle('article-dialog',isArticle);
+ if(isArticle){
+  $('versionList').innerHTML=currentVersions.length?currentVersions.map(v=>'<div class="version-item"><span>'+esc(fmt(v.createdAt))+' · '+esc((v.body||'').replace(/\s/g,'').length+' 字')+'</span><button type="button" data-preview-version="'+esc(v.id)+'">查看版本</button></div>').join(''):'<span class="muted">还没有历史版本。文章修改并保存后，会自动保留修改前的版本。</span>';
+  $('articleTimeline').innerHTML=events.length?events.map(v=>'<div class="timeline-item"><strong>'+esc(v.title)+'</strong><p>'+esc(v.detail||'')+'</p><time>'+new Date(v.createdAt).toLocaleString('zh-CN')+'</time></div>').join(''):'<span class="muted">作品的每一步变化都会记录在这里。</span>';
+  updateArticleStats();
+ }
+ $('autosaveStatus').textContent=draft?'已恢复上次未完成的草稿 · '+fmt(draft.updatedAt):'输入内容后自动保存在此设备';
+ document.querySelector('.app').inert=true;
+ $('modal').classList.add('open');
+ // Conversion and calendar shortcuts may prefill only a fresh, empty form.
+ return !id&&!draft;
 }
 function collectEditorFields(){const d=Object.fromEntries(new FormData($('editForm')).entries());if(currentType==='article'||currentType==='topic')d.linkedIdeaIds=[...document.querySelectorAll('#linkedIdeas input[name="linkedIdeaIds"]:checked')].map(el=>el.value);return d}
 function updateArticleStats(){const body=$('editForm').elements.body?.value||'',count=body.replace(/\s/g,'').length,minutes=Math.max(1,Math.ceil(count/400));const el=$('articleStats');if(el)el.textContent='正文 '+count.toLocaleString('zh-CN')+' 字 · 约 '+minutes+' 分钟阅读'}
-function scheduleDraftSave(){
- if(!draftKey)return;draftDirty=true;clearTimeout(draftTimer);$('autosaveStatus').textContent='正在编辑…';
- draftTimer=setTimeout(()=>{const fields=collectEditorFields();const draft={key:draftKey,type:currentType,accountId:currentEditorAccountId,fields,updatedAt:new Date().toISOString()};draftWrite=draftWrite.catch(()=>{}).then(()=>putDraft(draft)).then(()=>{$('autosaveStatus').textContent='草稿已自动保存在此设备 · '+new Date().toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}).catch(()=>{$('autosaveStatus').textContent='自动保存失败，请先复制内容并手动保存'})},500)
+function writeDraft(fields){
+ const draft={key:draftKey,type:currentType,accountId:currentAccountId,fields,updatedAt:new Date().toISOString()};
+ return writeStores([DRAFTS],tx=>{
+  const store=tx.objectStore(DRAFTS);
+  store.put(draft);
+  if(legacyDraftKey)store.delete(legacyDraftKey);
+ })
 }
-async function saveDraftNow(){
- if(!draftKey||!draftDirty)return;clearTimeout(draftTimer);const fields=collectEditorFields();const draft={key:draftKey,type:currentType,accountId:currentEditorAccountId,fields,updatedAt:new Date().toISOString()};
- draftWrite=draftWrite.catch(()=>{}).then(()=>putDraft(draft));try{await draftWrite;if(legacyDraftKey){await removeDraft(legacyDraftKey);legacyDraftKey=null}$('autosaveStatus').textContent='草稿已保存在此设备'}catch(e){$('autosaveStatus').textContent='自动保存失败，请先复制内容并手动保存'}
+async function autosaveDraft(){
+ if(!draftKey||$('dialog').inert)return;
+ const revision=++draftRevision;
+ draftDirty=true;
+ $('autosaveStatus').textContent='正在保存草稿…';
+ try{
+  await writeDraft(collectEditorFields());
+  if(revision!==draftRevision)return;
+  draftDirty=false;legacyDraftKey=null;
+  $('autosaveStatus').textContent='草稿已自动保存在此设备';
+ }catch(e){if(revision===draftRevision)$('autosaveStatus').textContent='自动保存失败，请重试或复制当前文字'}
 }
-async function closeEditor(){await saveDraftNow();$('modal').classList.remove('open');editingId=null;draftKey=null;legacyDraftKey=null;draftDirty=false}
+window.addEventListener('beforeunload',e=>{if(draftDirty){e.preventDefault();e.returnValue=''}});
+function resetEditor(){
+ ++editorRequest;++draftRevision;
+ document.querySelector('.app').inert=false;
+ $('modal').classList.remove('open');
+ $('formFields').replaceChildren();$('autosaveStatus').textContent='';
+ currentType=null;lastEditedField=null;editingId=null;draftKey=null;legacyDraftKey=null;currentVersions=[];draftDirty=false;
+}
+async function editorAction(action,message){
+ if(!draftKey||$('dialog').inert)return false;
+ $('dialog').inert=true;
+ try{await action();return true}
+ catch(e){$('autosaveStatus').textContent=message+'，请重试或复制当前文字';return false}
+ finally{$('dialog').inert=false}
+}
+function closeEditor(){
+ return editorAction(async()=>{
+  if(draftDirty)await writeDraft(collectEditorFields());
+  resetEditor();
+ },'暂存失败');
+}
 $('newIdea').onclick=()=>openEditor('idea');$('newTopic').onclick=()=>openEditor('topic');$('newArticle').onclick=()=>openEditor('article');$('newMaterial').onclick=()=>openEditor('material');$('quickAdd').onclick=()=>openEditor('idea');$('closeModal').onclick=$('cancelEdit').onclick=closeEditor;
 $('manageAccounts').onclick=()=>go('accounts');$('accountSelect').onchange=()=>switchAccount($('accountSelect').value);$('newAccount').onclick=()=>openAccountForm();$('cancelAccountForm').onclick=()=>{$('accountForm').classList.add('hidden')};
 $('accountForm').onsubmit=async e=>{e.preventDefault();const id=$('accountId').value,name=$('accountName').value.trim();if(!name)return;if(accounts.some(a=>a.id!==id&&(a.name||'').toLowerCase()===name.toLowerCase())){alert('这个账号名称已经存在，请换一个名称。');return}const old=accounts.find(a=>a.id===id);await putAccount({...old,id:id||uid(),name,createdAt:old?.createdAt||new Date().toISOString(),isDefault:old?.isDefault||false});accounts=await allAccounts();$('accountForm').classList.add('hidden');render();toast(old?'账号名称已更新':'已创建新的创作空间')};
 document.addEventListener('click',e=>{const sw=e.target.closest('[data-account-switch]');if(sw)switchAccount(sw.dataset.accountSwitch);const rn=e.target.closest('[data-account-rename]');if(rn)openAccountForm(rn.dataset.accountRename)});
-$('editForm').onsubmit=async e=>{e.preventDefault();clearTimeout(draftTimer);const d=collectEditorFields(),old=records.find(r=>r.id===editingId)||{};const item={...old,...d,id:editingId,type:currentType,accountId:old.accountId||currentEditorAccountId,createdAt:old.createdAt||new Date().toISOString(),updatedAt:new Date().toISOString()};if(currentType==='article'){const now=new Date().toISOString();if(old.id&&['title','body','category','tags','status','publishPlatform','publishDate','publishUrl'].some(k=>(old[k]||'')!==(item[k]||''))){await putVersion({id:uid(),articleId:old.id,title:old.title||'',body:old.body||'',category:old.category||'',tags:old.tags||'',status:old.status||'构思中',linkedIdeaIds:old.linkedIdeaIds||[],createdAt:now});const versions=(await allVersions()).filter(v=>v.articleId===old.id).sort((a,b)=>b.createdAt.localeCompare(a.createdAt));for(const v of versions.slice(30))await removeVersion(v.id)}let ev=null;if(!old.id)ev={title:'作品创建',detail:'建立了作品档案，新的创作旅程开始了。'};else if((old.status||'构思中')!==(item.status||'构思中'))ev={title:'阶段变化：'+(item.status||'构思中'),detail:'作品从「'+(old.status||'构思中')+'」进入「'+(item.status||'构思中')+'」。'};else if((old.body||'')!==(item.body||'')||(old.title||'')!==(item.title||''))ev={title:'内容更新',detail:'保存了一次新的创作进展。当前正文 '+(item.body||'').replace(/\s/g,'').length+' 字。'};if(item.status==='已发布'&&(old.status!=='已发布'))ev={title:'作品已发布',detail:'发布平台：'+(item.publishPlatform||'未填写')+'；发布日期：'+(item.publishDate||'未填写')+'.'};await put(item);if(ev)await putEvent({id:uid(),articleId:item.id,...ev,createdAt:now});if(item.topicId){const sourceTopic=records.find(r=>r.id===item.topicId&&r.type==='topic');if(sourceTopic)await put({...sourceTopic,status:item.status==='已发布'?'已完成':'写作中',articleId:item.id,updatedAt:new Date().toISOString()})}}else await put(item);await draftWrite.catch(()=>{});if(draftKey)await removeDraft(draftKey);if(legacyDraftKey)await removeDraft(legacyDraftKey);records=await all();render();$('modal').classList.remove('open');editingId=null;draftKey=null;legacyDraftKey=null;draftDirty=false;toast('已保存在这台设备')};
-$('editForm').addEventListener('input',scheduleDraftSave);$('editForm').addEventListener('change',scheduleDraftSave)
-$('deleteItem').onclick=async()=>{if(!editingId||!confirm('确定删除这条记录吗？'))return;clearTimeout(draftTimer);await draftWrite.catch(()=>{});if(draftKey)await removeDraft(draftKey);await remove(editingId);records=await all();render();$('modal').classList.remove('open');editingId=null;draftKey=null;legacyDraftKey=null;draftDirty=false;toast('已删除')}
+function articleEvent(old,item){
+ let ev=null;
+ if(!old.id)ev={title:'作品创建',detail:'建立了作品档案，新的创作旅程开始了。'};
+ else if((old.status||'构思中')!==(item.status||'构思中'))ev={title:'阶段变化：'+(item.status||'构思中'),detail:'作品从「'+(old.status||'构思中')+'」进入「'+(item.status||'构思中')+'」。'};
+ else if((old.body||'')!==(item.body||'')||(old.title||'')!==(item.title||''))ev={title:'内容更新',detail:'保存了一次新的创作进展。当前正文 '+(item.body||'').replace(/\s/g,'').length+' 字。'};
+ if(item.status==='已发布'&&(old.status!=='已发布'))ev={title:'作品已发布',detail:'发布平台：'+(item.publishPlatform||'未填写')+'；发布日期：'+(item.publishDate||'未填写')+'.'};
+ return ev;
+}
+function updateArticleHistory(tx,old,item){
+ const now=item.updatedAt;
+ if(old.id&&['title','body','category','tags','status','publishPlatform','publishDate','publishUrl'].some(k=>(old[k]||'')!==(item[k]||''))){
+  const versions=tx.objectStore(VERSIONS);
+  versions.put({id:uid(),articleId:item.id,accountId:item.accountId,title:old.title||'',body:old.body||'',category:old.category||'',tags:old.tags||'',status:old.status||'构思中',linkedIdeaIds:old.linkedIdeaIds||[],createdAt:now});
+  const read=versions.index('accountArticle').getAll([item.accountId,item.id]);
+  read.onsuccess=()=>{
+   read.result.sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).slice(30).forEach(v=>versions.delete(v.id));
+  };
+ }
+ const event=articleEvent(old,item);
+ if(event)tx.objectStore(EVENTS).put({id:uid(),articleId:item.id,accountId:item.accountId,...event,createdAt:now});
+}
+// Validate ownership inside the same transaction as the write, even for an editor left open in another tab.
+function withEditedRecord(tx,change){
+ const query=tx.objectStore(STORE).index('accountRecord').get([currentAccountId,editingId]);
+ query.onsuccess=()=>{
+  if(query.result?.type===currentType)change(query.result);
+  else tx.abort();
+ };
+}
+$('editForm').onsubmit=e=>{
+ e.preventDefault();
+ return editorAction(async()=>{
+  const fields=collectEditorFields(),now=new Date().toISOString(),article=currentType==='article';
+  let item;
+  await writeStores(article?[STORE,DRAFTS,VERSIONS,EVENTS]:[STORE,DRAFTS],tx=>{
+   const entries=tx.objectStore(STORE),drafts=tx.objectStore(DRAFTS);
+   function save(old){
+    item={...old,...fields,id:editingId||uid(),type:currentType,accountId:currentAccountId,createdAt:old.createdAt||now,updatedAt:now};
+    if(editingId)entries.put(item);else entries.add(item);
+    drafts.delete(draftKey);
+    if(legacyDraftKey)drafts.delete(legacyDraftKey);
+    if(!article)return;
+    updateArticleHistory(tx,old,item);
+    if(item.topicId){
+     const read=entries.index('accountRecord').get([item.accountId,item.topicId]);
+     read.onsuccess=()=>{
+      const topic=read.result;
+      if(topic?.type==='topic')entries.put({...topic,status:item.status==='已发布'?'已完成':'写作中',articleId:item.id,updatedAt:now});
+     };
+    }
+   }
+   if(editingId)withEditedRecord(tx,save);else save({});
+  });
+  records=records.filter(r=>r.id!==item.id);
+  records.push(item);
+  resetEditor();render();
+  try{await refreshRecords();toast('已保存在这台设备')}catch(e){toast('已保存，请刷新以重新读取列表')}
+ },'保存失败');
+};
+$('editForm').addEventListener('focusin',e=>{if(e.target.name)lastEditedField=e.target});
+$('editForm').addEventListener('input',autosaveDraft);$('editForm').addEventListener('change',autosaveDraft)
+$('deleteItem').onclick=()=>editorAction(async()=>{
+ if(!records.some(r=>r.id===editingId)||!confirm('确定删除这条记录吗？'))return;
+ await writeStores([STORE,DRAFTS],tx=>withEditedRecord(tx,()=>{
+  tx.objectStore(STORE).delete(editingId);
+  tx.objectStore(DRAFTS).delete(draftKey);
+  if(legacyDraftKey)tx.objectStore(DRAFTS).delete(legacyDraftKey);
+ }));
+ records=records.filter(r=>r.id!==editingId);resetEditor();render();toast('已删除');
+},'删除失败');
+
 document.addEventListener('click',e=>{const b=e.target.closest('[data-edit]');if(b){const x=records.find(r=>r.id===b.dataset.edit);if(x)openEditor(x.type,x.id)}const fromIdea=e.target.closest('[data-create-topic-from-idea]');if(fromIdea)createTopicFromIdea(fromIdea.dataset.createTopicFromIdea);const fromTopic=e.target.closest('[data-create-article-from-topic]');if(fromTopic)createArticleFromTopic(fromTopic.dataset.createArticleFromTopic)});
 ['ideaSearch','topicSearch','articleSearch','materialSearch','ideaFilter','topicFilter','articleFilter'].forEach(id=>$(id).addEventListener('input',render));$('calendarFilter').addEventListener('change',renderCalendar);$('calendarPrev').onclick=()=>{calendarMonth.setMonth(calendarMonth.getMonth()-1);renderCalendar()};$('calendarNext').onclick=()=>{calendarMonth.setMonth(calendarMonth.getMonth()+1);renderCalendar()};$('calendarToday').onclick=()=>{calendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);renderCalendar()};
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-calendar-add]');if(!b)return;const type=$('calendarAddType').value,date=b.dataset.calendarAdd;await openEditor(type);if(type==='topic')$('editForm').elements.plannedDate.value=date;else $('editForm').elements.publishDate.value=date;scheduleDraftSave()});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-calendar-add]');if(!b)return;const type=$('calendarAddType').value,date=b.dataset.calendarAdd;if(!await openEditor(type))return;if(type==='topic')$('editForm').elements.plannedDate.value=date;else $('editForm').elements.publishDate.value=date;autosaveDraft()});
 $('editForm').addEventListener('input',e=>{if(currentType==='article'&&e.target.name==='body')updateArticleStats()});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-restore-version]');if(!b)return;const v=currentVersions.find(x=>x.id===b.dataset.restoreVersion);if(!v||!confirm('载入这个历史版本？当前内容会先保存在自动草稿中。'))return;$('editForm').elements.title.value=v.title||'';$('editForm').elements.body.value=v.body||'';$('editForm').elements.category.value=v.category||'';$('editForm').elements.tags.value=v.tags||'';$('editForm').elements.status.value=v.status||'写作中';document.querySelectorAll('#linkedIdeas input[name="linkedIdeaIds"]').forEach(c=>c.checked=(v.linkedIdeaIds||[]).includes(c.value));updateArticleStats();scheduleDraftSave();toast('历史版本已载入，点击保存后生效')});
-async function createTopicFromIdea(id){const idea=records.find(r=>r.id===id&&r.type==='idea');if(!idea)return;await openEditor('topic');$('editForm').elements.title.value=idea.title||'';$('editForm').elements.angle.value=idea.body||'';document.querySelectorAll('#linkedIdeas input[name="linkedIdeaIds"]').forEach(c=>c.checked=c.value===idea.id);scheduleDraftSave();toast('已把这条灵感带入选题策划室')}
-async function createArticleFromTopic(id){const topic=records.find(r=>r.id===id&&r.type==='topic');if(!topic)return;await openEditor('article');$('editForm').elements.title.value=topic.title||'';$('editForm').elements.category.value=topic.project||'';$('editForm').elements.tags.value=topic.tags||'';$('editForm').elements.topicId.value=topic.id;$('editForm').elements.publishDate.value=topic.plannedDate||'';$('editForm').elements.body.value=[topic.angle?'核心切入点：\n'+topic.angle:'',topic.hook?'标题与开头钩子：\n'+topic.hook:''].filter(Boolean).join('\n\n');document.querySelectorAll('#linkedIdeas input[name="linkedIdeaIds"]').forEach(c=>c.checked=(topic.linkedIdeaIds||[]).includes(c.value));updateArticleStats();scheduleDraftSave();toast('选题已带入文章工作室，保存后建立关联')}
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-preview-version]');
+ if(!button)return;
+ const version=currentVersions.find(v=>v.id===button.dataset.previewVersion);
+ if(!version)return;
+ const panel=$('versionPreview');
+ $('previewTitle').textContent=version.title||'未命名文章';
+ const linked=records.filter(r=>r.type==='idea'&&(version.linkedIdeaIds||[]).includes(r.id)).map(r=>r.title);
+ $('previewMeta').textContent=[version.status,version.category,version.tags,...linked].filter(Boolean).join(' · ');
+ $('previewBody').textContent=version.body||'（正文为空）';
+ panel.classList.remove('hidden');
+ $('backToDraft').focus();
+ $('backToDraft').onclick=()=>{
+  panel.classList.add('hidden');
+  (lastEditedField||$('editForm').elements.body).focus();
+ };
+ $('restoreVersion').onclick=()=>editorAction(async()=>{
+  if(!confirm('用此版本替换当前草稿？点击编辑器的“保存”后才会更新文章。'))return;
+  const fields=collectEditorFields();
+  for(const key of ['title','body','category','tags','status'])fields[key]=version[key]||'';
+  fields.status=fields.status||'写作中';
+  const choices=[...document.querySelectorAll('#linkedIdeas input')];
+  fields.linkedIdeaIds=choices.filter(c=>(version.linkedIdeaIds||[]).includes(c.value)).map(c=>c.value);
+  await writeDraft(fields);
+  for(const key of ['title','body','category','tags','status'])$('editForm').elements[key].value=fields[key];
+  choices.forEach(c=>c.checked=fields.linkedIdeaIds.includes(c.value));
+  draftDirty=false;legacyDraftKey=null;
+  panel.classList.add('hidden');updateArticleStats();$('autosaveStatus').textContent='历史版本已恢复到草稿，点击保存后更新文章';
+ },'恢复失败');
+});
+async function createTopicFromIdea(id){const idea=records.find(r=>r.id===id&&r.type==='idea');if(!idea)return;if(!await openEditor('topic'))return;$('editForm').elements.title.value=idea.title||'';$('editForm').elements.angle.value=idea.body||'';document.querySelectorAll('#linkedIdeas input[name="linkedIdeaIds"]').forEach(c=>c.checked=c.value===idea.id);autosaveDraft();toast('已把这条灵感带入选题策划室')}
+async function createArticleFromTopic(id){const topic=records.find(r=>r.id===id&&r.type==='topic');if(!topic)return;if(!await openEditor('article'))return;$('editForm').elements.title.value=topic.title||'';$('editForm').elements.category.value=topic.project||'';$('editForm').elements.tags.value=topic.tags||'';$('editForm').elements.topicId.value=topic.id;$('editForm').elements.publishDate.value=topic.plannedDate||'';$('editForm').elements.body.value=[topic.angle?'核心切入点：\n'+topic.angle:'',topic.hook?'标题与开头钩子：\n'+topic.hook:''].filter(Boolean).join('\n\n');document.querySelectorAll('#linkedIdeas input[name="linkedIdeaIds"]').forEach(c=>c.checked=(topic.linkedIdeaIds||[]).includes(c.value));updateArticleStats();autosaveDraft();toast('选题已带入文章工作室，保存后建立关联')}
 $('randomIdea').onclick=()=>{const xs=accountRecords().filter(x=>x.type==='idea');if(!xs.length){$('randomBox').textContent='还没有灵感可供翻阅。';return}const x=xs[Math.floor(Math.random()*xs.length)];$('randomBox').innerHTML='<strong>'+esc(x.title)+'</strong><p style="white-space:pre-wrap;line-height:1.8">'+esc(x.body||'')+'</p><div class="meta">'+fmt(x.updatedAt)+'</div>'};
-$('exportData').onclick=async()=>{const [drafts,versions,events]=await Promise.all([allDrafts(),allVersions(),allEvents()]);const blob=new Blob([JSON.stringify({app:'拾间',version:5,exportedAt:new Date().toISOString(),accounts,records,drafts,versions,events},null,2)],{type:'application/json'});download(blob,'shijian-backup-'+new Date().toISOString().slice(0,10)+'.json');toast('完整备份文件已生成')};
+$('exportData').onclick=async()=>{const [records,drafts,versions,events]=await Promise.all([all(),allDrafts(),allVersions(),allEvents()]);const blob=new Blob([JSON.stringify({app:'拾间',version:5,exportedAt:new Date().toISOString(),accounts,records,drafts,versions,events},null,2)],{type:'application/json'});download(blob,'shijian-backup-'+new Date().toISOString().slice(0,10)+'.json');toast('完整备份文件已生成')};
 $('exportMarkdown').onclick=()=>{const arts=accountRecords().filter(x=>x.type==='article');const text=arts.map(x=>'# '+x.title+'\n\n'+(x.body||'')+'\n\n---\n').join('\n');download(new Blob([text],{type:'text/markdown;charset=utf-8'}),'shijian-articles.md');toast('Markdown 文件已生成')};
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
-$('importData').onclick=()=>$('importFile').click();$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data.records))throw Error('格式不正确');if(!confirm('导入会把备份记录合并到当前设备，不会自动删除现有记录。继续吗？'))return;if(Array.isArray(data.accounts)){for(const a of data.accounts){if(a&&a.id&&a.name)await putAccount(a)}}accounts=await allAccounts();if(!accounts.some(a=>a.id==='default')){await putAccount({id:'default',name:'默认账号',createdAt:new Date().toISOString(),isDefault:true});accounts=await allAccounts()}for(const r of data.records){if(r&&r.id&&['idea','topic','article','material'].includes(r.type)){if(!r.accountId)r.accountId='default';if(!accounts.some(a=>a.id===r.accountId)){await putAccount({id:r.accountId,name:'导入的创作空间',createdAt:new Date().toISOString(),isDefault:false});accounts=await allAccounts()}await put(r)}}if(Array.isArray(data.drafts)){for(const d of data.drafts){if(d&&d.key&&['idea','topic','article','material'].includes(d.type))await putDraft(d)}}if(Array.isArray(data.versions)){for(const v of data.versions){if(v&&v.id&&v.articleId)await putVersion(v)}}if(Array.isArray(data.events)){for(const v of data.events){if(v&&v.id&&v.articleId)await putEvent(v)}}records=await all();render();toast('备份导入完成')}catch(err){alert('无法导入：'+err.message)}e.target.value=''};
-async function init(){try{db=await openDB();accounts=await allAccounts();if(!accounts.some(a=>a.id==='default'))await putAccount({id:'default',name:'默认账号',createdAt:new Date().toISOString(),isDefault:true});accounts=await allAccounts();try{const saved=localStorage.getItem('shijian-current-account');currentAccountId=accounts.some(a=>a.id===saved)?saved:'default'}catch(e){currentAccountId='default'}records=await all();for(const r of records){if(!r.accountId){r.accountId='default';await put(r)}}render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});}catch(e){$('storageStatus').textContent='本地数据库启动失败';alert('本地存储无法启动。请使用较新的浏览器，并检查隐私/无痕模式设置。')}}
+$('importData').onclick=()=>$('importFile').click();$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());if(!Array.isArray(data.records))throw Error('格式不正确');if(!confirm('导入会把备份记录合并到当前设备，不会自动删除现有记录。继续吗？'))return;if(Array.isArray(data.accounts)){for(const a of data.accounts){if(a&&a.id&&a.name)await putAccount(a)}}accounts=await allAccounts();if(!accounts.some(a=>a.id==='default')){await putAccount({id:'default',name:'默认账号',createdAt:new Date().toISOString(),isDefault:true});accounts=await allAccounts()}for(const r of data.records){if(r&&r.id&&['idea','topic','article','material'].includes(r.type)){if(!r.accountId)r.accountId='default';if(!accounts.some(a=>a.id===r.accountId)){await putAccount({id:r.accountId,name:'导入的创作空间',createdAt:new Date().toISOString(),isDefault:false});accounts=await allAccounts()}await put(r)}}if(Array.isArray(data.drafts)){for(const d of data.drafts){if(d&&d.key&&['idea','topic','article','material'].includes(d.type))await putDraft(d)}}if(Array.isArray(data.versions)){for(const v of data.versions){if(v&&v.id&&v.articleId)await importHistory(VERSIONS,v)}}if(Array.isArray(data.events)){for(const v of data.events){if(v&&v.id&&v.articleId)await importHistory(EVENTS,v)}}await refreshRecords();toast('备份导入完成')}catch(err){alert('无法导入：'+err.message)}e.target.value=''};
+async function init(){try{db=await openDB();accounts=await allAccounts();if(!accounts.some(a=>a.id==='default'))await putAccount({id:'default',name:'默认账号',createdAt:new Date().toISOString(),isDefault:true});accounts=await allAccounts();try{const saved=localStorage.getItem('shijian-current-account');currentAccountId=accounts.some(a=>a.id===saved)?saved:'default'}catch(e){currentAccountId='default'}await refreshRecords();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});}catch(e){$('storageStatus').textContent='本地数据库启动失败';alert('本地存储无法启动。请使用较新的浏览器，并检查隐私/无痕模式设置。')}}
 init();
 </script>
 </body></html>
