@@ -393,7 +393,7 @@ textarea.field {min-height: 160px; resize: vertical; line-height: 1.9}
  </section>
 </main>
 </div>
-<div class="modal" id="modal"><div class="dialog" id="dialog"><div class="dialog-head"><h3 id="modalTitle">记录灵感</h3><button class="close" id="closeModal" aria-label="关闭">×</button></div><div class="meta" id="autosaveStatus" aria-live="polite">输入内容后自动保存在此设备</div><details id="collaborationPanel" class="version-box hidden" style="margin:10px 0 16px"></details><form id="editForm" class="form"><div id="formFields"></div><div class="form-actions"><button type="button" class="secondary danger hidden" id="deleteItem">删除</button><div style="margin-left:auto;display:flex;gap:8px"><button type="button" class="secondary" id="cancelEdit">暂存并关闭</button><button type="submit" class="primary">保存</button></div></div></form></div></div>
+<div class="modal" id="modal"><div class="dialog" id="dialog"><div class="dialog-head"><h3 id="modalTitle">记录灵感</h3><button class="close" id="closeModal" aria-label="关闭">×</button></div><div class="meta" id="autosaveStatus" aria-live="polite">输入内容后自动保存在此设备</div><details id="collaborationPanel" class="version-box hidden" style="margin:10px 0 16px"></details><form id="editForm" class="form"><div id="formFields"></div><div class="form-actions"><button type="button" class="secondary danger hidden" id="deleteItem">删除</button><div style="margin-left:auto;display:flex;gap:8px"><button type="button" class="secondary" id="cancelEdit">暂存并关闭</button><button type="submit" class="primary">保存</button><button type="button" class="primary hidden" id="saveAndContinue">保存并发散</button></div></div></form></div></div>
 <div class="toast" id="toast"></div>
 <script src="./collaboration.js"></script>
 <script src="./author-style.js"></script>
@@ -401,6 +401,9 @@ textarea.field {min-height: 160px; resize: vertical; line-height: 1.9}
 const DB_NAME='shijian-local-v1', DB_VERSION=6, STORE='records', DRAFTS='drafts', VERSIONS='versions', EVENTS='events', ACCOUNTS='accounts';
 let db, currentAccountId='default', accounts=[], records=[], recordRequest=0, recordsReady=Promise.resolve();
 let currentType, editingId, draftKey, legacyDraftKey, lastEditedField, currentVersions=[], editorRequest=0, draftDirty=false, draftRevision=0;
+let editorSources = {}, openedNewDraft;
+let pendingDraftWrites = Promise.resolve();
+let openingHandoff = false;
 let calendarMonth=new Date(new Date().getFullYear(),new Date().getMonth(),1);
 const $=id=>document.getElementById(id);
 const today=new Date(); $('today').textContent=today.toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
@@ -577,6 +580,10 @@ async function openEditor(type,id){
  if(request!==editorRequest||accountId!==currentAccountId)return false;
  if(draft&&draft.type!==type){toast('草稿归属不一致，请检查本地备份');return false}
  currentType=type;editingId=id||null;draftKey=key;legacyDraftKey=legacy;currentVersions=versions;
+ editorSources = {};
+ openedNewDraft = draft;
+ if (draft?.sourceSnapshot || original?.sourceSnapshot) editorSources.sourceSnapshot = draft?.sourceSnapshot || original.sourceSnapshot;
+ if (draft?.creativeSource || original?.creativeSource) editorSources.creativeSource = draft?.creativeSource || original.creativeSource;
  const x={...original,...draft?.fields};
  const isIdea=type==='idea',isTopic=type==='topic',isArticle=type==='article';$('modalTitle').textContent=(id?'编辑':'新建')+(isIdea?'灵感':isTopic?'选题':isArticle?'文章':'素材');$('deleteItem').classList.toggle('hidden',!id);$('deleteItem').textContent=isArticle?'移入回收站':'删除';
  let fields='<label class="label">标题<input class="field" name="title" required maxlength="160" value="'+esc(x.title||'')+'" placeholder="'+(isIdea?'一个片刻、一句对话…':isTopic?'先写下一个值得展开的问题':isArticle?'给这篇文章一个暂定标题':'素材名称')+'"></label>';
@@ -584,11 +591,20 @@ async function openEditor(type,id){
  else if(isTopic){const ideaRecords=accountRecords().filter(r=>r.type==='idea');fields+='<div class="form-row"><label class="label">选题状态<select class="field" name="status">'+['待筛选','待研究','已立项','写作中','已完成','暂缓'].map(v=>'<option '+((x.status||'待筛选')===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="label">栏目 / 内容系列<input class="field" name="project" value="'+esc(x.project||'')+'" placeholder="例如：人物观察 / 短篇系列"></label></div><label class="label">计划日期<input class="field" type="date" name="plannedDate" value="'+esc(x.plannedDate||'')+'"></label><label class="label">标签<input class="field" name="tags" value="'+esc(x.tags||'')+'" placeholder="人生，观察，物件"></label><label class="label">核心切入点<textarea class="field" name="angle" placeholder="这篇内容准备从哪个微小的入口进入？它真正想讨论什么？">'+esc(x.angle||'')+'</textarea></label><label class="label">标题与开头钩子<textarea class="field" name="hook" placeholder="先记下几个标题、第一句话或吸引读者的切口…">'+esc(x.hook||'')+'</textarea></label><label class="label">关联灵感 <span class="muted">可以把多个灵感汇聚到同一个选题</span><div class="idea-links" id="linkedIdeas">'+(ideaRecords.length?ideaRecords.map(i=>'<label class="idea-choice"><input type="checkbox" name="linkedIdeaIds" value="'+esc(i.id)+'" '+((x.linkedIdeaIds||[]).includes(i.id)?'checked':'')+'><span>'+esc(i.title||'未命名灵感')+'</span></label>').join(''):'<span class="muted">还没有灵感记录，可以先保存选题，之后再关联。</span>')+'</div></label>'}
  else if(isArticle){const ideaRecords=accountRecords().filter(r=>r.type==='idea'),topicRecords=accountRecords().filter(r=>r.type==='topic');fields='<div class="writing-manuscript">'+fields+'<label class="label">正文<textarea class="field article-body" name="body" placeholder="从一个具体的瞬间开始……\n\n先写下来，不必急着写好。">'+esc(x.body||'')+'</textarea></label><div class="article-stats" id="articleStats">正文 0 字 · 约 1 分钟阅读</div></div><aside class="writing-tools" aria-label="文章资料与协作"><div class="form-row"><label class="label">文章状态<select class="field" name="status">'+['构思中','写作中','修改中','待发布','已发布'].map(v=>'<option '+((x.status||'写作中')===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="label">栏目 / 内容系列<input class="field" name="category" value="'+esc(x.category||'')+'" placeholder="例如：人物观察 / 短篇系列"></label></div><label class="label">标签<input class="field" name="tags" value="'+esc(x.tags||'')+'" placeholder="选题，短篇，随笔"></label><label class="label">来源选题<select class="field" name="topicId"><option value="">独立创作 / 暂不关联</option>'+topicRecords.map(t=>'<option value="'+esc(t.id)+'" '+(x.topicId===t.id?'selected':'')+' >'+esc(t.title)+'</option>').join('')+'</select></label><label class="label">关联灵感 <span class="muted">可多选，灵感原文不会被移动或修改</span><div class="idea-links" id="linkedIdeas">'+(ideaRecords.length?ideaRecords.map(i=>'<label class="idea-choice"><input type="checkbox" name="linkedIdeaIds" value="'+esc(i.id)+'" '+((x.linkedIdeaIds||[]).includes(i.id)?'checked':'')+'><span>'+esc(i.title||'未命名灵感')+'</span></label>').join(''):'<span class="muted">还没有灵感记录，可以先保存文章，之后再关联。</span>')+'</div></label><details class="version-box"><summary>发布信息（选填）</summary><div class="form" style="margin-top:12px"><div class="form-row"><label class="label">发布平台<input class="field" name="publishPlatform" value="'+esc(x.publishPlatform||'')+'" placeholder="例如：微信公众号 / B站"></label><label class="label">发布日期<input class="field" type="date" name="publishDate" value="'+esc(x.publishDate||'')+'"></label></div><label class="label">发布链接<input class="field" name="publishUrl" value="'+esc(x.publishUrl||'')+'" placeholder="发布后的文章链接（可选）"></label></div></details><details class="version-box"><summary>版本记录（保留最近 30 个版本）</summary><div class="version-list" id="versionList"></div><section id="versionPreview" class="panel hidden" aria-label="历史版本预览"><h4 id="previewTitle"></h4><div class="meta" id="previewMeta"></div><p id="previewBody" style="white-space:pre-wrap;overflow-wrap:anywhere"></p><button type="button" class="secondary" id="backToDraft">返回当前草稿</button> <button type="button" class="secondary" id="restoreVersion">恢复此版本</button></section></details><details class="version-box"><summary>作品生长记录</summary><div class="timeline" id="articleTimeline">正在读取创作轨迹…</div></details></aside>'}
  else fields+='<div class="form-row"><label class="label">素材类型<select class="field" name="category">'+['阅读','观看','人物','知识','视觉','语言','其他'].map(v=>'<option '+(x.category===v?'selected':'')+'>'+v+'</option>').join('')+'</select></label><label class="label">标签<input class="field" name="tags" value="'+esc(x.tags||'')+'" placeholder="主题、作者、关键词"></label></div><label class="label">来源 / 链接<input class="field" name="source" value="'+esc(x.source||'')+'" placeholder="书名、网址、出处…"></label><label class="label">摘录与笔记<textarea class="field" name="note" placeholder="值得留下的内容…">'+esc(x.note||'')+'</textarea></label>';
- if(isTopic)fields+='<input type="hidden" name="inspirationDirection" value="'+esc(x.inspirationDirection||'')+'">';
+ if (isTopic) {
+  fields += '<input type="hidden" name="inspirationDirection" value="'+esc(x.inspirationDirection||'')+'">';
+  if (editorSources.creativeSource) fields += '<details class="version-box"><summary>创作来源</summary>' +
+   creativeSourceMarkup(editorSources.creativeSource) + '</details>';
+ }
  $('formFields').innerHTML=fields;
+ $('saveAndContinue').classList.toggle('hidden', !isTopic && (!isIdea || !!id));
+ $('saveAndContinue').textContent = isTopic ? '确认选题并进入策划' : '保存并发散';
  const collaboration=$('collaborationPanel');
- if(isArticle)$('formFields').querySelector('.writing-tools').prepend(collaboration);
- else $('editForm').before(collaboration);
+ if (isArticle) {
+  const tools = $('formFields').querySelector('.writing-tools');
+  tools.prepend(collaboration);
+  if (editorSources.sourceSnapshot) tools.insertAdjacentHTML('afterbegin', articleSourceMarkup(editorSources.sourceSnapshot));
+ } else $('editForm').before(collaboration);
  showCollaboration(original);
  // Keep unsubmitted feedback inputs outside manuscript form submission, even in its visual rail.
  if(isArticle)collaboration.querySelectorAll('input, textarea').forEach(field=>field.setAttribute('form','collaboration'));
@@ -604,19 +620,101 @@ async function openEditor(type,id){
  // Conversion and calendar shortcuts may prefill only a fresh, empty form.
  return !id&&!draft;
 }
+function creativeSourceMarkup(source) {
+ const missing = !accountRecords().some(row => row.id === source.ideaId && row.type === 'idea');
+ return '<h4>原始灵感'+(missing?'（来源已删除）':'')+'</h4><p>'+esc(source.title)+'</p>' +
+  '<p class="collaboration-text">'+esc(source.body)+'</p>' +
+  (source.direction ? '<h4>选定方向</h4><p class="collaboration-text">'+esc(source.direction)+'</p>' : '') +
+  (source.notes ? '<h4>采用的发散要点</h4><p class="collaboration-text">'+esc(source.notes)+'</p>' : '');
+}
+
+function articleSourceMarkup(source) {
+ const missing = !accountRecords().some(row => row.id === source.topicId && row.type === 'topic');
+ const topic = source.topic;
+ return '<details id="articleSource" class="version-box"><summary>创作来源</summary>' +
+  '<h4>来源选题'+(missing?'（来源已删除）':'')+'</h4><p>'+esc(topic.title)+'</p>' +
+  (topic.angle ? '<p class="collaboration-text">'+esc(topic.angle)+'</p>' : '') +
+  (topic.hook ? '<p class="collaboration-text">'+esc(topic.hook)+'</p>' : '') +
+  (source.creativeSource ? creativeSourceMarkup(source.creativeSource) : '') +
+  (source.briefId ? '<h4>已采用的内容策划</h4><p class="collaboration-text">'+esc(source.briefText)+'</p>'
+   : '<p class="muted">打开此草稿时未采用内容策划。</p>') + '</details>';
+}
+
 function collectEditorFields(){const d=Object.fromEntries(new FormData($('editForm')).entries());if(currentType==='article'||currentType==='topic')d.linkedIdeaIds=[...document.querySelectorAll('#linkedIdeas input[name="linkedIdeaIds"]:checked')].map(el=>el.value);if(d.inspirationDirection==='')delete d.inspirationDirection;return d}
 function updateArticleStats(){const body=$('editForm').elements.body?.value||'',count=body.replace(/\s/g,'').length,minutes=Math.max(1,Math.ceil(count/400));const el=$('articleStats');if(el)el.textContent='正文 '+count.toLocaleString('zh-CN')+' 字 · 约 '+minutes+' 分钟阅读'}
+function readNewDraftSlot(tx, accountId, type, use) {
+ const drafts = tx.objectStore(DRAFTS);
+ const request = drafts.get('new:'+accountId+':'+type);
+ request.onsuccess = () => {
+  if (request.result || accountId !== 'default') use(request.result);
+  else {
+   const legacy = drafts.get('new:'+type);
+   legacy.onsuccess = () => use(legacy.result);
+  }
+ };
+}
+
+function protectsNewDraft() {
+ return !editingId && ['topic','article'].includes(currentType);
+}
+
+function withLiveSources(tx, fields, use, accountId = currentAccountId) {
+ const refs = (fields.linkedIdeaIds || []).map(id => [id,'idea']);
+ if (fields.topicId) refs.push([fields.topicId,'topic']);
+ if (!refs.length) { use(fields); return; }
+ const index = tx.objectStore(STORE).index('accountRecord');
+ const validIdeas = new Set();
+ let topicExists = false, remaining = refs.length;
+ for (const [id, type] of refs) {
+  const request = index.get([accountId,id]);
+  request.onsuccess = () => {
+   if (request.result?.type === type) {
+    if (type === 'idea') validIdeas.add(id);
+    else topicExists = true;
+   }
+   if (--remaining) return;
+   const result = {...fields};
+   if (result.topicId && !topicExists) result.topicId = '';
+   if (result.linkedIdeaIds) result.linkedIdeaIds = result.linkedIdeaIds.filter(id => validIdeas.has(id));
+   use(result);
+  };
+ }
+}
+
 function storeDraft(tx,fields){
- const store=tx.objectStore(DRAFTS);
- store.put({key:draftKey,type:currentType,accountId:currentAccountId,fields,updatedAt:new Date().toISOString()});
- if(legacyDraftKey)store.delete(legacyDraftKey);
+ const store = tx.objectStore(DRAFTS);
+ const row = {key:draftKey,type:currentType,accountId:currentAccountId,fields,...editorSources,updatedAt:new Date().toISOString()};
+ const legacy = legacyDraftKey;
+ const request = editorRequest;
+ const persist = live => {
+  row.fields = live;
+  store.put(row);
+  if (legacy) store.delete(legacy);
+ };
+ if (!protectsNewDraft()) { withLiveSources(tx, fields, persist); return; }
+ readNewDraftSlot(tx, row.accountId, row.type, existing => {
+  if (!sameJSON(existing, openedNewDraft)) { tx.abort(); return; }
+  withLiveSources(tx, fields, persist);
+  tx.addEventListener('complete', () => {
+   if (editorRequest === request) openedNewDraft = row;
+  });
+ });
 }
 function writeDraft(fields){
- const existingArticle=currentType==='article'&&editingId;
- return writeStores(existingArticle?[STORE,DRAFTS]:[DRAFTS],tx=>{
-  if(existingArticle)withEditedRecord(tx,()=>storeDraft(tx,fields));
-  else storeDraft(tx,fields);
- })
+ const existingArticle = currentType === 'article' && editingId;
+ const linked = ['article','topic'].includes(currentType);
+ const request = editorRequest;
+ const write = () => {
+  if (request !== editorRequest) return Promise.reject(Error('编辑器已切换'));
+  return writeStores(linked ? [STORE,DRAFTS] : [DRAFTS], tx => {
+   if (existingArticle) withEditedRecord(tx, () => storeDraft(tx,fields));
+   else storeDraft(tx,fields);
+  });
+ };
+ if (!protectsNewDraft()) return write();
+ const pending = pendingDraftWrites.then(write);
+ pendingDraftWrites = pending.catch(() => {});
+ return pending;
 }
 async function autosaveDraft(event){
  if(event?.target.closest('#collaborationPanel')||!draftKey||$('dialog').inert)return;
@@ -638,7 +736,7 @@ function resetEditor(){
  resetCollaboration();
  $('editForm').before($('collaborationPanel'));
  $('formFields').replaceChildren();$('autosaveStatus').textContent='';
- currentType=null;lastEditedField=null;editingId=null;draftKey=null;legacyDraftKey=null;currentVersions=[];draftDirty=false;
+ currentType=null;lastEditedField=null;editingId=null;draftKey=null;legacyDraftKey=null;currentVersions=[];draftDirty=false;editorSources={};openedNewDraft=undefined;
 }
 async function editorAction(action,message){
  if(!draftKey||$('dialog').inert)return false;
@@ -687,37 +785,82 @@ function withEditedRecord(tx,change){
   else tx.abort();
  };
 }
-$('editForm').onsubmit=e=>{
+$('editForm').onsubmit = e => {
  e.preventDefault();
+ saveEditor();
+};
+$('saveAndContinue').onclick = () => {
+ if ($('editForm').reportValidity()) saveEditor(true);
+};
+async function saveEditor(continueToCollaboration = false) {
  if(!confirmDiscardCollaboration())return;
- return editorAction(async()=>{
+ let item, alreadySaved;
+ const saved = await editorAction(async()=>{
+  const guarded = protectsNewDraft();
+  if (guarded) await pendingDraftWrites;
   const fields=collectEditorFields(),now=new Date().toISOString(),article=currentType==='article';
-  let item;
   await writeStores(article?[STORE,DRAFTS,VERSIONS,EVENTS]:[STORE,DRAFTS],tx=>{
    const entries=tx.objectStore(STORE),drafts=tx.objectStore(DRAFTS);
    function save(old){
-    item={...old,...fields,id:editingId||uid(),type:currentType,accountId:currentAccountId,createdAt:old.createdAt||now,updatedAt:now};
-    if(editingId)entries.put(item);else entries.add(item);
-    drafts.delete(draftKey);
-    if(legacyDraftKey)drafts.delete(legacyDraftKey);
-    if(!article)return;
-    updateArticleHistory(tx,old,item);
-    if(item.topicId){
-     const read=entries.index('accountRecord').get([item.accountId,item.topicId]);
-     read.onsuccess=()=>{
-      const topic=read.result;
-      if(topic?.type==='topic')entries.put({...topic,status:item.status==='已发布'?'已完成':'写作中',articleId:item.id,updatedAt:now});
-     };
-    }
+    withLiveSources(tx, fields, live => {
+     item={...old,...live,...editorSources,id:editingId||uid(),type:currentType,accountId:currentAccountId,createdAt:old.createdAt||now,updatedAt:now};
+     if(editingId)entries.put(item);else entries.add(item);
+     drafts.delete(draftKey);
+     if(legacyDraftKey)drafts.delete(legacyDraftKey);
+     if(!article)return;
+     updateArticleHistory(tx,old,item);
+     if(item.topicId){
+      const read=entries.index('accountRecord').get([item.accountId,item.topicId]);
+      read.onsuccess=()=>{
+       const topic=read.result;
+       if(topic?.type==='topic')entries.put({...topic,status:item.status==='已发布'?'已完成':'写作中',articleId:item.id,updatedAt:now});
+      };
+     }
+     if (old.topicId && old.topicId !== item.topicId) {
+      const previous = entries.index('accountRecord').get([item.accountId,old.topicId]);
+      previous.onsuccess = () => {
+       const topic = previous.result;
+       if (topic?.type !== 'topic' || topic.articleId !== item.id) return;
+       delete topic.articleId;
+       entries.put(topic);
+      };
+     }
+    });
    }
-   if(editingId)withEditedRecord(tx,save);else save({});
+   if (editingId) withEditedRecord(tx,save);
+   else if (guarded) readNewDraftSlot(tx, currentAccountId, currentType, existing => {
+    if (sameJSON(existing, openedNewDraft)) { save({}); return; }
+    if (existing || !article || !editorSources.sourceSnapshot) { tx.abort(); return; }
+    const lookup = entries.index('accountId').getAll(currentAccountId);
+    lookup.onsuccess = () => {
+     alreadySaved = lookup.result.find(row => row.type === 'article' && !isTrashed(row) &&
+      sameJSON(row.sourceSnapshot, editorSources.sourceSnapshot));
+     if (!alreadySaved) tx.abort();
+    };
+   });
+   else save({});
   });
+  if (alreadySaved && Object.entries(fields).some(([key, value]) => !sameJSON(value, alreadySaved[key])) &&
+      !confirm('此草稿已在另一标签页保存。打开已保存文章会放弃本页未保存的修改，继续？')) return;
+  if (alreadySaved) item = alreadySaved;
   records=records.filter(r=>r.id!==item.id);
   records.push(item);
   resetEditor();render();
-  try{await refreshRecords();toast('已保存在这台设备')}catch(e){toast('已保存，请刷新以重新读取列表')}
- },'保存失败');
-};
+  try {
+   await refreshRecords();
+   toast('已保存在这台设备');
+  } catch (e) { toast('已保存，请刷新以重新读取列表'); }
+ },protectsNewDraft() ? '保存失败，草稿可能已在其他标签页修改' : '保存失败');
+ if (saved && item && (continueToCollaboration || alreadySaved) && item.accountId === currentAccountId) {
+  await openEditor(item.type, item.id);
+  if (editingId === item.id) {
+   if (continueToCollaboration) $('collaborationPanel').open = true;
+   if (continueToCollaboration && item.type === 'topic') await $('aiGenerate').onclick();
+   if (alreadySaved) toast('已打开另一标签页保存的文章。');
+  }
+ }
+ return saved;
+}
 $('editForm').addEventListener('focusin',e=>{if(e.target.name)lastEditedField=e.target});
 $('editForm').addEventListener('input',autosaveDraft);$('editForm').addEventListener('change',autosaveDraft)
 $('deleteItem').onclick=()=>editorAction(async()=>{
@@ -736,14 +879,36 @@ $('deleteItem').onclick=()=>editorAction(async()=>{
   resetEditor();render();toast('文章已移入回收站');
   return;
  }
- if(!confirm('确定删除这条记录吗？'))return;
- await writeStores([STORE,DRAFTS],tx=>withEditedRecord(tx,()=>{
+ const isSource = ['idea','topic'].includes(currentType);
+ if(!confirm(isSource ? '确定删除这条来源记录吗？已经采用的创作材料会保留在下游来源中。' : '确定删除这条记录吗？'))return;
+ await writeStores(isSource ? [STORE,DRAFTS,VERSIONS] : [STORE,DRAFTS],tx=>withEditedRecord(tx,row=>{
   tx.objectStore(STORE).delete(editingId);
   tx.objectStore(DRAFTS).delete(draftKey);
   if(legacyDraftKey)tx.objectStore(DRAFTS).delete(legacyDraftKey);
+  if (isSource) detachLiveSources(tx, row, [draftKey,legacyDraftKey]);
  }));
  records=records.filter(r=>r.id!==editingId);resetEditor();render();toast('已删除');
+ if (isSource) await refreshRecords().catch(() => toast('已删除，请刷新以重新读取列表'));
 },'删除失败');
+
+function detachLiveSources(tx, source, deletedDrafts) {
+ const range = IDBKeyRange.bound([source.accountId],[source.accountId,[]],false,true);
+ for (const [name,index,key] of [[STORE,'accountId',source.accountId],[DRAFTS,'accountDraft',range],[VERSIONS,'accountArticle',range]]) {
+  const store = tx.objectStore(name);
+  const request = store.index(index).getAll(key);
+  request.onsuccess = () => {
+   for (const row of request.result) {
+    if (name === DRAFTS && deletedDrafts.includes(row.key)) continue;
+    const fields = {...(name === DRAFTS ? row.fields : row)};
+    if (source.type === 'idea' && fields.linkedIdeaIds?.includes(source.id)) {
+     fields.linkedIdeaIds = fields.linkedIdeaIds.filter(id => id !== source.id);
+    } else if (source.type === 'topic' && fields.topicId === source.id) delete fields.topicId;
+    else continue;
+    store.put(name === DRAFTS ? {...row,fields} : fields);
+   }
+  };
+ }
+}
 
 function renderTrash(){
  const deleted=records.filter(isTrashed).sort((a,b)=>b.deletedAt.localeCompare(a.deletedAt));
@@ -874,22 +1039,93 @@ document.addEventListener('click',e=>{
   panel.classList.add('hidden');updateArticleStats();$('autosaveStatus').textContent='历史版本已恢复到草稿，点击保存后更新文章';
  },'恢复失败');
 });
-async function createTopicFromIdea(id,direction=''){
- const idea=accountRecords().find(row=>row.id===id&&row.type==='idea');
- if(!idea)return;
- if(!await openEditor('topic')){
-  if(direction&&currentType==='topic')toast('已打开原有选题草稿。处理后可再次从该方向创建。');
-  return;
- }
- const fields=$('editForm').elements;
- fields.title.value=direction?direction.split(/\r?\n/)[0].slice(0,160):idea.title||'';
- fields.angle.value=direction||idea.body||'';
- fields.inspirationDirection.value=direction;
- document.querySelectorAll('#linkedIdeas input[name="linkedIdeaIds"]').forEach(box=>box.checked=box.value===idea.id);
- autosaveDraft();
- toast(direction?'已带入选定方向。检查后保存为正式选题。':'已把这条灵感带入选题策划室');
+async function openHandoffDraft(type, sourceType, id, makeDraft) {
+ if (!db || draftKey || openingHandoff) return;
+ openingHandoff = true;
+ const accountId = currentAccountId;
+ const key = 'new:' + accountId + ':' + type;
+ let outcome = 'missing', articleId;
+ try {
+  await writeStores([STORE,DRAFTS], tx => {
+   const source = tx.objectStore(STORE).index('accountRecord').get([accountId,id]);
+   source.onsuccess = () => {
+    if (source.result?.type !== sourceType) return;
+    const prepare = () => {
+     const proposal = makeDraft(source.result);
+     readNewDraftSlot(tx, accountId, type, existing => {
+      if (existing) {
+       const sameSource = existing.accountId === accountId && existing.type === type &&
+        (type === 'article' ? (existing.sourceSnapshot?.topicId || existing.fields?.topicId) === id
+         : sameJSON(existing.creativeSource, proposal.creativeSource));
+       outcome = sameSource ? 'existing' : 'occupied';
+       return;
+      }
+      withLiveSources(tx, proposal.fields, fields => {
+       tx.objectStore(DRAFTS).add({key,type,accountId,...proposal,fields,updatedAt:new Date().toISOString()});
+       outcome = 'new';
+      }, accountId);
+     });
+    };
+    if (type === 'article' && source.result.articleId) {
+     const linked = tx.objectStore(STORE).index('accountRecord').get([accountId,source.result.articleId]);
+     linked.onsuccess = () => {
+      if (linked.result?.type === 'article' && linked.result.topicId === id) {
+       articleId = linked.result.id;
+       outcome = isTrashed(linked.result) ? 'trashed' : 'saved';
+      } else prepare();
+     };
+    } else prepare();
+   };
+  });
+  if (accountId !== currentAccountId) return;
+  if (outcome === 'occupied') {
+   toast('已有未完成的'+(type === 'topic' ? '选题' : '新文章')+'草稿。请先从列表处理该草稿。');
+   return;
+  }
+  if (outcome === 'missing') { toast('找不到来源记录，请刷新后重试。'); return; }
+  if (outcome === 'trashed') { toast('这篇文章在回收站，可先恢复再继续写作。'); return; }
+  go(type === 'topic' ? 'topics' : 'articles');
+  if (articleId && !records.some(row => row.id === articleId)) await refreshRecords();
+  await openEditor(type, articleId);
+  if (outcome === 'existing' && type === 'article') toast('已打开该选题原有的文章草稿。');
+ } catch (e) { toast('无法准备交接草稿，请重试。'); }
+ finally { openingHandoff = false; }
 }
-async function createArticleFromTopic(id){const topic=records.find(r=>r.id===id&&r.type==='topic');if(!topic)return;if(!await openEditor('article'))return;$('editForm').elements.title.value=topic.title||'';$('editForm').elements.category.value=topic.project||'';$('editForm').elements.tags.value=topic.tags||'';$('editForm').elements.topicId.value=topic.id;$('editForm').elements.publishDate.value=topic.plannedDate||'';$('editForm').elements.body.value=[topic.angle?'核心切入点：\n'+topic.angle:'',topic.hook?'标题与开头钩子：\n'+topic.hook:''].filter(Boolean).join('\n\n');document.querySelectorAll('#linkedIdeas input[name="linkedIdeaIds"]').forEach(c=>c.checked=(topic.linkedIdeaIds||[]).includes(c.value));updateArticleStats();autosaveDraft();toast('选题已带入文章工作室，保存后建立关联')}
+
+function createTopicFromIdea(id) {
+ return openHandoffDraft('topic', 'idea', id, idea => {
+  const selection = adoptedCreative(idea);
+  const direction = selection.selectedDirection;
+  return {
+   fields: {
+    title: direction ? direction.split(/\r?\n/)[0].slice(0,160) : idea.title || '',
+    angle: direction || idea.body || '',
+    linkedIdeaIds: [idea.id]
+   },
+   creativeSource: {
+    ideaId: idea.id, title: idea.title || '', body: idea.body || '', direction,
+    notes: selection.notes, ...(selection.discussionId ? {discussionId: selection.discussionId} : {})
+   }
+  };
+ });
+}
+function createArticleFromTopic(id) {
+ return openHandoffDraft('article', 'topic', id, topic => {
+  const brief = topic.confirmedBriefId && topic.planningBriefs?.find(item => item.id === topic.confirmedBriefId);
+  const basis = brief?.topicSnapshot ?? {title:topic.title || '',angle:topic.angle || '',hook:topic.hook || ''};
+  return {
+   fields: {
+    title:basis.title, category:topic.project || '', tags:topic.tags || '', status:'写作中', body:'',
+    topicId:topic.id, publishDate:topic.plannedDate || '', linkedIdeaIds:topic.linkedIdeaIds || []
+   },
+   sourceSnapshot: {
+    topicId:topic.id, topic:basis,
+    ...(topic.creativeSource ? {creativeSource:topic.creativeSource} : {}),
+    ...(brief ? {briefId:brief.id,briefText:brief.text} : {})
+   }
+  };
+ });
+}
 $('randomIdea').onclick=()=>{const xs=accountRecords().filter(x=>x.type==='idea');if(!xs.length){$('randomBox').textContent='还没有灵感可供翻阅。';return}const x=xs[Math.floor(Math.random()*xs.length)];$('randomBox').innerHTML='<strong>'+esc(x.title)+'</strong><p style="white-space:pre-wrap;line-height:1.8">'+esc(x.body||'')+'</p><div class="meta">'+fmt(x.updatedAt)+'</div>'};
 $('exportData').onclick=async()=>{
  try{
@@ -899,7 +1135,7 @@ $('exportData').onclick=async()=>{
    request.onsuccess=()=>resolve(request.result);
    request.onerror=()=>reject(request.error);
   })));
-  const data={app:'拾间',version:5,exportedAt:new Date().toISOString(),accounts,records,drafts,versions,events};
+  const data={app:'拾间',version:BACKUP_VERSION,exportedAt:new Date().toISOString(),accounts,records,drafts,versions,events};
   download(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),'shijian-backup-'+data.exportedAt.slice(0,10)+'.json');
   toast('完整备份文件已生成');
  }catch(error){toast('无法导出完整备份，请重试')}
@@ -907,6 +1143,7 @@ $('exportData').onclick=async()=>{
 
 $('exportMarkdown').onclick=()=>{const arts=activeRecords().filter(x=>x.type==='article');const text=arts.map(x=>'# '+x.title+'\n\n'+(x.body||'')+'\n\n---\n').join('\n');download(new Blob([text],{type:'text/markdown;charset=utf-8'}),'shijian-articles.md');toast('Markdown 文件已生成')};
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href)}
+const BACKUP_VERSION=6;
 const backupTables=[ACCOUNTS,STORE,DRAFTS,VERSIONS,EVENTS];
 const backupLabels={accounts:'账号',records:'创作记录',drafts:'草稿',versions:'历史版本',events:'生长记录'};
 const recordTypes=['idea','topic','article','material'];
@@ -940,6 +1177,7 @@ function checkBackupRow(table,row,lookup){
  if(table===ACCOUNTS){
   validateCollaborationFields(table,row,row);
   validateStyleBackup(table,row);
+  validateWorkflowBackup(table,row,row,lookup);
   if(!validId(row.name))throw Error('缺少账号名称');
   if(Object.hasOwn(row,'isDefault')&&typeof row.isDefault!=='boolean')throw Error('isDefault 必须为布尔值');
   return;
@@ -970,6 +1208,7 @@ function checkBackupRow(table,row,lookup){
  text(fields,['title','body','status','category','tags','project','angle','hook','note','source','publishPlatform','publishDate','publishUrl','plannedDate','topicId','articleId','detail']);
  validateCollaborationFields(table,row,fields);
  validateStyleBackup(table,row,fields);
+ validateWorkflowBackup(table,row,fields,lookup);
  if(table===STORE||table===EVENTS||table===VERSIONS){
   if(typeof row.title!=='string')throw Error('缺少标题 title');
  }
@@ -995,7 +1234,8 @@ function planBackup(data,local){
  const declared=Object.hasOwn(data,'version');
  const present=backupTables.filter(table=>Object.hasOwn(data,table));
  const version=declared?data.version:Math.max(1,...present.map(table=>introduced[table]));
- if(!Number.isInteger(version)||version<1||version>5)invalid('仅支持备份格式 v1 至 v5');
+ if(!Number.isInteger(version)||version<1)invalid('备份格式版本无效，仅支持 v1 至 v'+BACKUP_VERSION);
+ else if(version>BACKUP_VERSION)invalid('此备份为 v'+version+'，当前应用最高支持 v'+BACKUP_VERSION+'。请用支持该备份的较新版本导入。');
  else plan.format='v'+version+(declared?'':'（按数据表识别）');
  for(const key of Object.keys(data)){
   if(Array.isArray(data[key])&&!backupTables.includes(key))invalid('未识别的数据表：'+key);

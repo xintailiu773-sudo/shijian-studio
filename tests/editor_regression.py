@@ -414,6 +414,102 @@ class EditorRegression(unittest.TestCase):
         self.assertEqual(self.snapshot(), saved)
         expect(self.el("#accountSelect")).to_have_value("qa")
 
+    def test_v6_backup_roundtrip_preserves_adoptions_pending_basis_and_deleted_sources(self):
+        self.start()
+        data = self.backup_fixture()
+        data["version"] = 6
+        idea = next(row for row in data["records"] if row["type"] == "idea")
+        topic = next(row for row in data["records"] if row["type"] == "topic")
+        article = next(row for row in data["records"] if row["type"] == "article")
+        stamp = "2026-11-30T03:00:00Z"
+        basis = {"title": "策划时的旧标题", "angle": "选定切入点", "hook": ""}
+        selection = {"selectedDirection": "人工核对的方向", "notes": "虚构交接要点", "discussionId": "discussion-1"}
+        live_source = {"ideaId": idea["id"], "discussionId": "discussion-1", "title": idea["title"],
+                       "body": idea.get("body", ""), "direction": selection["selectedDirection"], "notes": selection["notes"]}
+        historic_source = {**live_source, "ideaId": "deleted-idea", "discussionId": "deleted-discussion",
+                           "body": "已删除灵感的虚构原文"}
+        idea.update(creativeSelection=selection, creativeDiscussions=[{"id": "discussion-1", "text": "虚构讨论", "savedAt": stamp}])
+        topic.update(creativeSource=live_source, planningTopic={**basis, "title": "等待回填的依据"},
+                     confirmedBriefId="brief-1", planningBriefs=[{"id": "brief-1", "text": "采用的策划正文",
+                                                                "savedAt": stamp, "topicSnapshot": basis}])
+        article.update(sourceSnapshot={"topicId": topic["id"], "topic": basis, "briefId": "brief-1",
+                                       "briefText": "采用的策划正文", "creativeSource": live_source})
+        data["drafts"].append({"key": "new:qa:article", "type": "article", "accountId": "qa",
+                               "fields": {"title": "带已删来源的虚构草稿", "body": "仍在写作"},
+                               "sourceSnapshot": {"topicId": "deleted-topic", "topic": basis,
+                                                  "briefId": "deleted-brief", "briefText": "仍可读取的策划原文",
+                                                  "creativeSource": historic_source}})
+        self.select_backup(data)
+        self.confirm_backup()
+        self.assertEqual(self.page.evaluate("db.version"), 6)
+        before = self.snapshot()
+        self.nav("library")
+        with self.page.expect_download() as download:
+            self.el("#exportData").click()
+        exported = json.loads(Path(download.value.path()).read_text())
+        self.assertEqual(exported["version"], 6)
+        self.assertEqual({name: exported[name] for name in before}, before)
+
+        isolated = self.browser.new_context()
+        self.addCleanup(isolated.close)
+        restored = isolated.new_page()
+        restored.goto(self.url)
+        expect(restored.locator("#storageStatus")).to_have_text("本地数据库已就绪")
+        # The receiving default account has a different timestamp. Leave it intact.
+        exported["accounts"] = [row for row in exported["accounts"] if row["id"] != "default"]
+        restored.locator('[data-page="library"]').click()
+        restored.locator("#importFile").set_input_files({
+            "name": "workflow-v6.json", "mimeType": "application/json", "buffer": json.dumps(exported).encode(),
+        })
+        restored.locator("#backupConfirm").click()
+        expect(restored.locator("#backupSummary")).to_contain_text("导入完成")
+        self.assertEqual(restored.evaluate("all()"), before["records"])
+        self.assertEqual(restored.evaluate("allDrafts()"), before["drafts"])
+        restored.locator("#accountSelect").select_option("qa")
+        restored.locator('[data-page="articles"]').click()
+        restored.locator("#quickAdd").click()
+        restored.locator("#articleSource summary").click()
+        expect(restored.locator("#articleSource")).to_contain_text("来源选题（来源已删除）")
+        expect(restored.locator("#articleSource")).to_contain_text("已删除灵感的虚构原文")
+        expect(restored.locator("#articleSource")).to_contain_text("仍可读取的策划原文")
+        restored.locator("#cancelEdit").click()
+        expect(restored.locator("#modal")).to_be_hidden()
+        restored.evaluate("""async () => {
+            await navigator.serviceWorker.ready;
+            if (!navigator.serviceWorker.controller) {
+              await new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, {once: true}));
+            }
+        }""")
+        isolated.set_offline(True)
+        restored.reload()
+        expect(restored.locator("#storageStatus")).to_have_text("本地数据库已就绪")
+        restored.locator('[data-page="articles"]').click()
+        restored.locator("#quickAdd").click()
+        restored.locator("#articleSource summary").click()
+        expect(restored.locator("#articleSource")).to_contain_text("仍可读取的策划原文")
+
+        self.select_backup({**data, "version": 7})
+        expect(self.el("#backupReasons")).to_contain_text("当前应用最高支持 v6")
+        expect(self.el("#backupConfirm")).to_be_disabled()
+        self.assertEqual(self.snapshot(), before)
+
+    def test_v6_backup_rejects_wrong_discussion_and_missing_adopted_brief(self):
+        self.start()
+        baseline = self.snapshot()
+        for expected in ("采用的方向或讨论来源无效", "当前采用的策划版本不存在"):
+            data = self.backup_fixture()
+            data["version"] = 6
+            if expected.startswith("采用"):
+                target = next(row for row in data["records"] if row["type"] == "idea")
+                target["creativeSelection"] = {"selectedDirection": "手工方向", "notes": "", "discussionId": "missing"}
+            else:
+                target = next(row for row in data["records"] if row["type"] == "topic")
+                target["confirmedBriefId"] = "missing"
+            self.select_backup(data)
+            expect(self.el("#backupReasons")).to_contain_text(expected)
+            expect(self.el("#backupConfirm")).to_be_disabled()
+            self.assertEqual(self.snapshot(), baseline)
+
     def test_backup_conflicts_in_every_store_and_cross_account(self):
         self.start()
         data = self.backup_fixture()
@@ -439,7 +535,7 @@ class EditorRegression(unittest.TestCase):
         self.start()
         before = self.snapshot()
         data = self.backup_fixture()
-        cases = ["{", [], {**data, "version": 6}, {**data, "version": 1}, {**data, "unknown": []}, {**data, "versions": {}},
+        cases = ["{", [], {**data, "version": 7}, {**data, "version": 1}, {**data, "unknown": []}, {**data, "versions": {}},
                  {k: v for k, v in data.items() if k != "events"},
                  {**data, "drafts": [{"id": "wrong-key"}]},
                  {**data, "records": [{"id": "z", "type": "article"}]},
@@ -718,9 +814,14 @@ class EditorRegression(unittest.TestCase):
         self.context.grant_permissions(["clipboard-read", "clipboard-write"])
         private = "虚构正文：老电梯等人。"
         title = "虚构电梯"
-        self.create_record("ideas", {"title": title, "body": private})
-        self.collaboration_editor("ideas")
+        self.nav("ideas")
+        self.el("#quickAdd").click()
+        self.field("title").fill(title)
+        self.field("body").fill(private)
+        self.el("#saveAndContinue").click()
+        expect(self.el("#collaborationPanel")).to_have_attribute("open", "")
         self.el("#aiGenerate").click()
+        expect(self.el("#aiPrompt")).to_be_visible()
         prompt = self.el("#aiPrompt").input_value()
         for text in (private, title, "保留原始灵感", "5–7", "潜在风险", "2–3", "平庸", "等待作者选择"):
             self.assertIn(text, prompt)
@@ -738,6 +839,7 @@ class EditorRegression(unittest.TestCase):
         expect(self.el("#aiResult")).to_have_value(first)
         second = "虚构讨论修订：先比较两次按键。"
         self.collaboration_save(second)
+        self.el("#aiDiscussion").select_option("0")
         initial_direction = "虚构方向：观察按钮前的协作"
         self.el("#aiDirection").fill(initial_direction)
         self.el("#aiSaveDirection").click()
@@ -753,6 +855,21 @@ class EditorRegression(unittest.TestCase):
         self.assertTrue(all(entry["savedAt"] for entry in idea["creativeDiscussions"]))
         expect(self.el("#aiHistory summary").first).to_contain_text("最近保存")
 
+        expect(self.el("#aiDiscussion")).to_have_value("0")
+        expect(self.el("#aiDiscussionText")).to_have_value(first)
+        self.el("#aiDiscussionText").evaluate("(input) => input.select()")
+        self.el("#aiUseExcerpt").click()
+        expect(self.el("#aiNotes")).to_have_value(first)
+        self.page.once("dialog", lambda dialog: dialog.accept())
+        self.el("#aiDiscussion").select_option("1")
+        expect(self.el("#aiDirection")).to_have_value(initial_direction)
+        expect(self.el("#aiNotes")).to_have_value("")
+        self.el("#aiDiscussion").select_option("0")
+        self.el("#aiDiscussionText").evaluate("(input) => input.select()")
+        self.el("#aiUseExcerpt").click()
+        self.el("#aiFocus").click()
+        self.assertIn("只深入作者选定的这一个方向", self.el("#aiPrompt").input_value())
+        self.assertNotIn(second, self.el("#aiPrompt").input_value())
         direction = "虚构方向：一次没有说出口的协作"
         self.el("#aiDirection").fill(direction)
         self.el("#aiSaveDirection").click()
@@ -761,23 +878,37 @@ class EditorRegression(unittest.TestCase):
         expect(self.field("title")).to_have_value(direction)
         expect(self.field("angle")).to_have_value(direction)
         expect(self.el('#linkedIdeas input').first).to_be_checked()
+        self.el("#formFields summary").filter(has_text="创作来源").click()
+        expect(self.el("#formFields")).to_contain_text(first)
+        self.close_draft()
+        self.nav("ideas")
+        self.el("#ideaList [data-create-topic-from-idea]").click()
+        expect(self.field("title")).to_have_value(direction)
         self.field("angle").fill("虚构选题描述：观察谁先伸手")
         self.save()
         self.collaboration_editor("topics")
         self.el("#aiGenerate").click()
+        expect(self.el("#aiPrompt")).to_be_visible()
         prompt = self.el("#aiPrompt").input_value()
-        for text in (private, title, direction, "虚构选题描述", "A. 文章核心问题", "E. 文章结构",
-                     "3–5 个标题方向", "2–3 种开头构思", "J. 待核实资料", "K. 写作注意事项"):
+        for text in (private, title, direction, first, "虚构选题描述", "A. 选题名称", "B. 文章核心问题",
+                     "F. 结构及各部分目的", "3–5 个标题方向", "2–3 种开头构思", "K. 待核实资料",
+                     "L. 写作注意事项"):
             self.assertIn(text, prompt)
-        for key in ("idea", "direction", "topic"):
+        self.assertNotIn(second, prompt)
+        for key in ("idea", "direction", "creative", "topic"):
             self.el(f'[data-share="{key}"]').uncheck()
         without_sources = self.el("#aiPrompt").input_value()
-        for text in (private, title, direction, "虚构选题描述"):
+        self.el("#aiCopy").click()
+        self.assertEqual(self.page.evaluate("navigator.clipboard.readText()"), without_sources)
+        for text in (private, title, direction, first, "虚构选题描述"):
             self.assertNotIn(text, without_sources)
         self.collaboration_save("虚构策划：从动作写起")
         self.el("#aiHistory summary").click()
         self.el("[data-ai-edit]").click()
         self.collaboration_save("虚构策划修订：对照两个早晨")
+        self.el("#aiHistory summary").nth(1).click()
+        self.el('[data-ai-adopt="1"]').click()
+        expect(self.el("#aiStatus")).to_have_text("已采用此版内容策划。")
         self.close_draft()
         self.page.reload()
         self.collaboration_editor("topics")
@@ -785,10 +916,208 @@ class EditorRegression(unittest.TestCase):
         expect(self.el("#aiHistory summary").first).to_contain_text("最近保存")
         topic = next(row for row in self.snapshot()["records"] if row["type"] == "topic")
         self.assertEqual(topic["linkedIdeaIds"], [idea["id"]])
-        self.assertEqual(topic["inspirationDirection"], direction)
+        selected_idea = next(row for row in self.snapshot()["records"] if row["type"] == "idea")
+        discussion_id = selected_idea["creativeDiscussions"][0]["id"]
+        self.assertEqual(selected_idea["creativeSelection"],
+                         {"selectedDirection": direction, "discussionId": discussion_id, "notes": first})
+        self.assertEqual(topic["creativeSource"],
+                         {"ideaId": idea["id"], "discussionId": discussion_id, "title": title,
+                          "body": private, "direction": direction, "notes": first})
         self.assertEqual(topic["angle"], "虚构选题描述：观察谁先伸手")
         self.assertEqual([entry["text"] for entry in topic["planningBriefs"]],
                          ["虚构策划：从动作写起", "虚构策划修订：对照两个早晨"])
+        self.assertEqual(topic["confirmedBriefId"], topic["planningBriefs"][0]["id"])
+        self.assertNotIn("planningTopic", topic)
+        self.assertEqual(topic["planningBriefs"][0]["topicSnapshot"]["angle"], "虚构选题描述：观察谁先伸手")
+        expect(self.el("#aiHistory summary").nth(1)).to_contain_text("当前采用")
+
+    def test_manual_direction_resumes_handoff_without_replacing_another_draft(self):
+        self.start()
+        self.create_record("ideas", {"title": "虚构灵感甲", "body": "旧窗台"})
+        self.create_record("ideas", {"title": "虚构灵感乙", "body": "楼梯转角"})
+        ideas = {row["title"]: row["id"] for row in self.snapshot()["records"]}
+        self.collaboration_editor("ideas", ideas["虚构灵感甲"])
+        self.el("#aiDirection").fill("手工选择的方向")
+        self.el("#aiNotes").fill("只观察动作")
+        self.el("#aiCreateTopic").click()
+        expect(self.field("title")).to_have_value("手工选择的方向")
+        self.field("title").fill("保留这份选题草稿")
+        self.close_draft()
+
+        self.nav("ideas")
+        self.el(f'#ideaList [data-create-topic-from-idea="{ideas["虚构灵感乙"]}"]').first.click()
+        expect(self.el("#toast")).to_contain_text("已有未完成的选题草稿")
+        self.el(f'#ideaList [data-create-topic-from-idea="{ideas["虚构灵感甲"]}"]').first.click()
+        expect(self.field("title")).to_have_value("保留这份选题草稿")
+        saved = self.snapshot()
+        self.assertEqual(saved["drafts"][0]["creativeSource"]["notes"], "只观察动作")
+        self.assertNotIn("discussionId", saved["drafts"][0]["creativeSource"])
+
+    def test_planning_basis_is_persisted_per_account_and_topic(self):
+        self.start()
+        self.nav("topics")
+        self.el("#quickAdd").click()
+        self.field("title").fill("甲选题的原始依据")
+        self.field("angle").fill("第一次确认的切入点")
+        self.el("#saveAndContinue").click()
+        expect(self.el("#aiPlanningBasis")).to_contain_text("甲选题的原始依据")
+        first = self.snapshot()["records"][0]["id"]
+        self.field("title").fill("尚未用于策划的新标题")
+        self.save()
+
+        self.create_record("topics", {"title": "乙选题的依据"})
+        second = next(row["id"] for row in self.snapshot()["records"] if row["title"] == "乙选题的依据")
+        self.collaboration_editor("topics", second)
+        self.el("#aiGenerate").click()
+        expect(self.el("#aiPlanningBasis")).to_contain_text("乙选题的依据")
+        self.close_draft()
+        self.create_account("隔离用虚构账号")
+        self.create_record("topics", {"title": "隔离账号的选题"})
+        self.collaboration_editor("topics")
+        expect(self.el("#aiPlanningBasis")).not_to_contain_text("甲选题")
+        self.el("#aiGenerate").click()
+        expect(self.el("#aiPlanningBasis")).to_contain_text("隔离账号的选题")
+        self.close_draft()
+        self.el("#accountSelect").select_option("default")
+        self.page.reload()
+
+        self.collaboration_editor("topics", first)
+        expect(self.field("title")).to_have_value("尚未用于策划的新标题")
+        expect(self.el("#aiPlanningBasis")).to_contain_text("甲选题的原始依据")
+        self.el("#aiGenerate").click()
+        expect(self.el("#aiPrompt")).to_be_visible()
+        self.assertIn("第一次确认的切入点", self.el("#aiPrompt").input_value())
+        self.el("#aiResult").fill("普通文本策划")
+        self.page.evaluate("""() => {
+            window.rejectPlanningSave = true;
+            const put = IDBObjectStore.prototype.put;
+            IDBObjectStore.prototype.put = function(row) {
+                const write = put.call(this, row);
+                if (window.rejectPlanningSave && this.name === 'records' && row.id === editingId) {
+                    write.addEventListener('success', () => this.transaction.abort(), {once: true});
+                }
+                return write;
+            };
+        }""")
+        self.el("#aiSave").click()
+        expect(self.el("#aiStatus")).to_contain_text("保存失败")
+        expect(self.el("#aiResult")).to_have_value("普通文本策划")
+        failed = next(row for row in self.snapshot()["records"] if row["id"] == first)
+        self.assertEqual(failed["planningTopic"]["title"], "甲选题的原始依据")
+        self.assertNotIn("planningBriefs", failed)
+        self.page.evaluate("window.rejectPlanningSave = false")
+        self.collaboration_save("普通文本策划")
+        rows = {row["title"]: row for row in self.snapshot()["records"]}
+        saved = rows["尚未用于策划的新标题"]
+        self.assertNotIn("planningTopic", saved)
+        self.assertEqual(saved["planningBriefs"][0]["topicSnapshot"]["title"], "甲选题的原始依据")
+        self.assertEqual(rows["乙选题的依据"]["planningTopic"]["title"], "乙选题的依据")
+        self.assertEqual(rows["隔离账号的选题"]["planningTopic"]["title"], "隔离账号的选题")
+
+    def test_article_keeps_adopted_brief_when_upstream_changes_or_is_deleted(self):
+        self.start()
+        self.create_record("ideas", {"title": "虚构原始灵感", "body": "虚构灵感原文"})
+        idea = self.snapshot()["records"][0]["id"]
+        self.collaboration_editor("ideas", idea)
+        self.collaboration_save("虚构的发散回复")
+        self.el("#aiDiscussion").select_option("0")
+        self.el("#aiDirection").fill("已经选择的方向")
+        self.el("#aiNotes").fill("已经采用的要点")
+        self.el("#aiCreateTopic").click()
+        expect(self.field("title")).to_have_value("已经选择的方向")
+        self.save()
+        self.create_record("topics", {"title": "另一个选题"})
+        topics = {row["title"]: row["id"] for row in self.snapshot()["records"] if row["type"] == "topic"}
+        topic = topics["已经选择的方向"]
+        other_topic = topics["另一个选题"]
+        self.collaboration_editor("topics", topic)
+        self.collaboration_save("应该进入文章的策划原文")
+        self.collaboration_save("更新但尚未采用的策划")
+        self.el("#aiHistory summary").nth(1).click()
+        self.el('[data-ai-adopt="1"]').click()
+        expect(self.el("#aiStatus")).to_contain_text("已采用")
+        self.close_draft()
+
+        self.el(f'#topicList [data-create-article-from-topic="{topic}"]').click()
+        expect(self.field("body")).to_have_value("")
+        self.el("#articleSource summary").click()
+        expect(self.el("#articleSource")).to_contain_text("应该进入文章的策划原文")
+        expect(self.el("#articleSource")).not_to_contain_text("更新但尚未采用")
+        self.field("body").fill("作者已写的段落")
+        self.close_draft()
+        handoff = self.snapshot()["drafts"][0]["sourceSnapshot"]
+        self.assertEqual(handoff["creativeSource"]["ideaId"], idea)
+        self.assertEqual(handoff["creativeSource"]["body"], "虚构灵感原文")
+        self.assertIn("discussionId", handoff["creativeSource"])
+
+        self.nav("topics")
+        self.el(f'#topicList [data-create-article-from-topic="{other_topic}"]').click()
+        expect(self.el("#toast")).to_contain_text("已有未完成的新文章草稿")
+        self.collaboration_editor("topics", topic)
+        self.el("#aiHistory summary").first.click()
+        self.el('[data-ai-adopt="0"]').click()
+        expect(self.el("#aiStatus")).to_contain_text("已采用")
+        self.field("title").fill("之后修改的选题")
+        self.save()
+
+        self.nav("ideas")
+        self.el(f'#ideaList [data-edit="{idea}"]').click()
+        self.page.once("dialog", lambda dialog: dialog.accept())
+        self.el("#deleteItem").click()
+        expect(self.el("#modal")).to_be_hidden()
+        draft = self.snapshot()["drafts"][0]
+        self.assertEqual(draft["fields"]["linkedIdeaIds"], [])
+        self.assertEqual(draft["sourceSnapshot"], handoff)
+
+        self.page.reload()
+        self.nav("topics")
+        self.el(f'#topicList [data-create-article-from-topic="{topic}"]').click()
+        expect(self.field("body")).to_have_value("作者已写的段落")
+        self.el("#articleSource summary").click()
+        expect(self.el("#articleSource")).to_contain_text("原始灵感（来源已删除）")
+        expect(self.el("#articleSource")).to_contain_text("应该进入文章的策划原文")
+        self.save()
+        self.nav("topics")
+        self.el(f'#topicList [data-create-article-from-topic="{topic}"]').click()
+        expect(self.field("body")).to_have_value("作者已写的段落")
+        self.close_draft()
+
+        self.nav("topics")
+        self.el(f'#topicList [data-edit="{topic}"]').click()
+        self.page.once("dialog", lambda dialog: dialog.accept())
+        self.el("#deleteItem").click()
+        expect(self.el("#modal")).to_be_hidden()
+        article = next(row for row in self.snapshot()["records"] if row["type"] == "article")
+        self.assertNotIn("topicId", article)
+        self.assertEqual(article["sourceSnapshot"], handoff)
+        self.nav("articles")
+        self.el("#articleList [data-edit]").click()
+        self.el("#articleSource summary").click()
+        expect(self.el("#articleSource")).to_contain_text("来源选题（来源已删除）")
+        expect(self.el("#articleSource")).to_contain_text("虚构灵感原文")
+
+    def test_article_handoff_recovers_after_another_tab_saves_the_draft(self):
+        self.start()
+        self.create_record("topics", {"title": "用于并发的选题"})
+        self.el("#topicList [data-create-article-from-topic]").click()
+        expect(self.field("title")).to_have_value("用于并发的选题")
+        peer = self.context.new_page()
+        self.addCleanup(peer.close)
+        peer.goto(self.url)
+        expect(peer.locator("#storageStatus")).to_have_text("本地数据库已就绪")
+        peer.locator('[data-page="topics"]').click()
+        peer.locator("#topicList [data-create-article-from-topic]").click()
+        expect(peer.locator('#editForm [name="title"]')).to_have_value("用于并发的选题")
+        peer.locator('#editForm [name="body"]').fill("另一标签页写入的正文")
+        peer.locator('#editForm [type="submit"]').click()
+        expect(peer.locator("#modal")).to_be_hidden()
+        self.field("body").fill("本页过时输入")
+        expect(self.el("#autosaveStatus")).to_contain_text("自动保存失败")
+        self.assertEqual(self.snapshot()["drafts"], [])
+        self.page.once("dialog", lambda dialog: dialog.accept())
+        self.el('#editForm [type="submit"]').click()
+        expect(self.field("body")).to_have_value("另一标签页写入的正文")
+        self.assertEqual(sum(row["type"] == "article" for row in self.snapshot()["records"]), 1)
 
     def test_paragraph_feedback_keeps_body_draft_and_history(self):
         self.page.set_viewport_size({"width": 390, "height": 780})
@@ -897,12 +1226,17 @@ class EditorRegression(unittest.TestCase):
         other.locator("#topicList [data-edit='topic']").click()
         other.locator("#collaborationPanel > summary").click()
         other.locator("#aiGenerate").click()
+        expect(other.locator("#aiPrompt")).to_be_visible()
         prompt = other.locator("#aiPrompt").input_value()
         self.assertIn("甲的虚构方向", prompt)
         self.assertIn("虚构灵感", prompt)
         other.locator("#aiHistory summary").click()
         expect(other.locator("#aiHistory details")).to_contain_text("甲的虚构策划")
-        self.assertEqual(other.evaluate("all()"), expected["records"])
+        pending = {"title": "虚构选题", "angle": "", "hook": ""}
+        self.assertEqual(other.evaluate("all()"), [
+            {**row, "planningTopic": pending} if row["id"] == "topic" else row
+            for row in expected["records"]
+        ])
         self.assertEqual(other.evaluate("allDrafts()"), expected["drafts"])
 
         invalid = copy.deepcopy(data)
@@ -1040,6 +1374,7 @@ class EditorRegression(unittest.TestCase):
             share = self.el('[data-share="style"]')
             expect(share).not_to_be_checked()
             self.el("#aiGenerate").click()
+            expect(self.el("#aiPrompt")).to_be_visible()
             content = self.el("#aiPrompt").input_value()
             self.assertNotIn("私有档案", content)
             self.assertNotIn("加一句格言", content)

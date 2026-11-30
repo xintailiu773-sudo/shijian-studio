@@ -59,3 +59,15 @@ test('manual collaboration is loaded and included in the offline shell', () => {
   assert.match(staticMarkup, /<script src="\.\/author-style\.js"><\/script>/);
   assert.match(worker, /'\.\/author-style\.js'/);
 });
+
+
+test('the application and the planning templates use the same A–L outline', () => {
+  const skill = readFileSync(join(root, '..', '.agents', 'skills', 'content-planning-coach',
+    'references', 'editorial-brief-template.md'), 'utf8');
+  const handbook = readFileSync(join(root, '..', 'docs', 'CHATGPT_WORKFLOW_TEMPLATES.md'), 'utf8');
+  const app = collaboration.split("history: 'planningBriefs'")[1].split('只交付策划书')[0];
+  const order = Array.from('ABCDEFGHIJKL');
+  assert.deepEqual([...app.matchAll(/^([A-L])\. /gm)].map(match => match[1]), order);
+  assert.deepEqual([...skill.matchAll(/^\| ([A-L])\. /gm)].map(match => match[1]), order);
+  assert.deepEqual([...handbook.split('策划时按 A–L 交付。')[1].matchAll(/^([A-L])\. /gm)].map(match => match[1]), order);
+});
