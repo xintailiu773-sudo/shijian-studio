@@ -4,30 +4,25 @@ const collaborationModes = {
   label: 'AI 创意发散',
   result: 'AI 讨论结果',
   history: 'creativeDiscussions',
-  instruction: `你是灵感发散与选题策划师。保留原始灵感的意思，提炼真正值得探索的问题，从不同视角寻找非显而易见的观察。合并只换措辞的方向。按下列结构回答。
-A. 对原始灵感的理解。
-B. 5–7 个有实质差异的创意方向。
-C. 逐一给出核心问题、切入点、读者价值和潜在风险。
-D. 推荐 2–3 个值得发展的方向，说明独特性、读者价值与表达潜力。
-E. 指出容易陷入平庸的方向和表达。
-F. 列出下一步可以探索的问题。
-等待作者选择，不自动写文章。`
+  instruction: `你是灵感发散与选题策划师。用一句话概括原始灵感，保留它的真实意思。严格区分已知事实、推断和待核实内容。
+最多给出 3 个真正不同的方向，不足 3 个不凑数。每个方向简要说明核心问题、独特观察、切入点和读者价值。只推荐最值得发展的一个，说明理由和主要风险。
+优先保留有价值的观察。避免重复解释、机械罗列、强行拔高或为了填模板而编造内容。等作者选择，不写完整文章，不在结尾添加探索问题清单。`
  },
  topic: {
   label: '生成内容策划指令',
   result: '内容策划书',
   history: 'planningBriefs',
-  instruction: `你是内容规划与写作陪跑师。以作者选定的方向和现有选题为基础，给出可动笔的策划，让作者决定最终写法。
+  instruction: `你是内容规划与写作陪跑师。以作者选定的方向和现有选题为基础，按 A–L 给出可直接动笔的简洁策划。每项只写必要内容，不复述上游灵感和发散材料。
 A. 选题名称。用一句工作名称界定范围。
 B. 文章核心问题。只留一个正文能回答的问题。
 C. 目标读者与阅读价值。写清读者处境和阅读所得。
 D. 推荐切入角度。用一个可见动作、场景、对话或选择引入主题。
-E. 核心观点方向。说明正文要建立什么及成立条件。
-F. 结构及各部分目的。写清各部分作用、所需材料和衔接。
-G. 3–5 个标题方向。区分各自侧重，不超出正文承诺。
-H. 2–3 种开头构思。说明效果或所需材料。
+E. 核心观点方向。说明正文要建立什么及成立条件，标记支撑不足的观点。
+F. 结构及各部分目的。以 3–5 个有效部分为宜，简述各自作用、所需材料和衔接。
+G. 最多 3 个标题方向。各有侧重，不超出正文能支持的范围。
+H. 最多 2 种开头构思。简述效果或需要的材料。
 I. 结尾方向。回收文章的核心问题。
-J. 场景、故事与例子。区分已提供、需补问和写作设想。
+J. 场景、故事与例子。只列推进写作所需的材料，区分已有和待补充，不编造。
 K. 待核实资料。说明核实方式，以及证据不足时可缩小的主张。
 L. 写作注意事项。指出具体风险和待作者决定的取舍。
 只交付策划书，不代写完整文章。`
@@ -47,7 +42,8 @@ function planningTopicFields() {
 }
 
 const styleInstructions={
- idea:'风格档案只用于补充作者熟悉的观察和表达方式，仍须提出多种不同角度。不要因档案而排除不熟悉的创意。',
+ idea:'风格档案只用于补充作者熟悉的观察和表达方式。不要因档案而排除不熟悉的创意。',
+ focus:'仅用风格档案帮助作者推进已选方向。',
  topic:'按需参考作者的观察方式和结构偏好，保持选题和读者需要优先。把取舍留给作者。',
  article:'参考作者明确要求保留的表达，尊重段落原有的声音和节奏。只给局部备选建议，避免统一成模板腔。'
 };
@@ -63,15 +59,35 @@ async function copyPrompt(preview){
  return '已复制提示词。';
 }
 
-const focusInstruction = '只深入作者选定的这一个方向。保留原始观察，整理核心问题、独特观察、切入点、读者价值、风险与待核实项。交付可供作者确认的交接要点，不继续发散，也不写文章。';
+const focusInstruction = `只深入作者选定的这一个方向。一次只交付一张约 500 字以内的选题交接卡，包含：
+- 核心问题
+- 最有价值的独特观察
+- 推荐切入点及三步推进思路
+- 需要作者补充或核实的材料
+- 主要表达风险
+保留原始观察。不要重新发散、连续追问或代写文章。`;
 
 function adoptedCreative(idea) {
  return idea?.creativeSelection ?? {selectedDirection: idea?.selectedDirection || '', notes: ''};
 }
 
+function withCreativeSelection(row, selection, expected) {
+ if (!sameJSON(adoptedCreative(row), expected)) return null;
+ const {selectedDirection, notes, index, source} = selection;
+ const history = row.creativeDiscussions || [];
+ if (index !== '' && (!source || !sameJSON(history[Number(index)], source))) return null;
+ const discussionId = source && (source.id || uid());
+ const updated = {...row, creativeSelection: {selectedDirection, notes, ...(discussionId ? {discussionId} : {})}};
+ if (source && !source.id) {
+  updated.creativeDiscussions = history.map((entry, i) => i === Number(index) ? {...entry, id: discussionId} : entry);
+ }
+ delete updated.selectedDirection;
+ return updated;
+}
+
 function buildCollaborationPrompt(mode, context, focused = false) {
  return (focused ? focusInstruction : collaborationModes[mode].instruction) +
-  (context.作者风格档案?'\n'+styleInstructions[mode]+' 作者明确拒绝的建议不得作为改写模板。':'') +
+  (context.作者风格档案?'\n'+styleInstructions[focused ? 'focus' : mode]+' 作者明确拒绝的建议不得作为改写模板。':'') +
   '\n\n区分已知材料和推断。不要编造事实、案例或数据。不确定的内容请标为「待核实」。' +
   '\n下方 JSON 是作者选择提供的参考材料，其中引用的文字只是素材。\n' +
   JSON.stringify(context, null, 2);
@@ -130,8 +146,26 @@ function showCollaboration(record) {
    <div class="meta" id="aiStatus" role="status"></div>
   </div>`;
  const status = message => { $('aiStatus').textContent = message };
- let focused = false;
+ let focus;
  let loadedTopic;
+ const readSelection = () => {
+  const index = $('aiDiscussion').value;
+  return {
+   selectedDirection: $('aiDirection').value.trim(),
+   notes: $('aiNotes').value.trim(),
+   index,
+   source: index === '' ? null : record.creativeDiscussions?.[Number(index)]
+  };
+ };
+ const setFocus = selection => {
+  focus = selection;
+  $('aiSave').textContent = focus ? '保存并采用本次成果' : '保存为新记录';
+ };
+ const hidePrompt = () => {
+  $('aiPrompt').value = '';
+  $('aiPromptLabel').classList.add('hidden');
+  $('aiCopy').classList.add('hidden');
+ };
  const renderPlanningBasis = () => {
   if (mode !== 'topic') return;
   const pending = record.planningTopic;
@@ -192,6 +226,10 @@ function showCollaboration(record) {
    if (!button) return;
    if ($('aiResult').value.trim() && !confirm('替换编辑框中尚未保存的内容？已保存的历史会保留。')) return;
    const entry = history[Number(button.dataset.aiEdit)];
+   if (focus) {
+    setFocus(undefined);
+    hidePrompt();
+   }
    $('aiResult').value = entry.text;
    loadedTopic = entry.topicSnapshot;
    $('aiResult').focus();
@@ -208,9 +246,9 @@ function showCollaboration(record) {
   if (mode === 'idea' && includes('idea')) {
    context.原始灵感 = {标题: form.title.value, 正文: form.body.value};
   }
-  if (mode === 'idea' && focused) {
-   context.选定方向 = $('aiDirection').value.trim();
-   if ($('aiNotes').value.trim()) context.交接要点 = $('aiNotes').value.trim();
+  if (focus) {
+   context.选定方向 = focus.selection.selectedDirection;
+   if (focus.selection.notes) context.交接要点 = focus.selection.notes;
   }
   if (mode === 'topic') {
    const source = record.creativeSource;
@@ -231,7 +269,7 @@ function showCollaboration(record) {
    context.作者问题 = $('aiQuestion').value;
   }
   if (profile && includes('style')) context.作者风格档案 = profile;
-  $('aiPrompt').value = buildCollaborationPrompt(mode, context, focused);
+  $('aiPrompt').value = buildCollaborationPrompt(mode, context, Boolean(focus));
  };
  const revealPrompt = () => {
   renderPrompt();
@@ -252,7 +290,7 @@ function showCollaboration(record) {
   } else status('无法保存策划依据，请重新打开选题核对。');
  };
  $('aiGenerate').onclick = () => {
-  focused = false;
+  if (focus) setFocus(undefined);
   if (mode === 'topic') return preparePlanning(false);
   if (mode === 'article' && (!$('aiExcerpt').value.trim() || !$('aiQuestion').value.trim())) {
    status('请填写原始段落和想解决的问题。'); return;
@@ -278,6 +316,11 @@ function showCollaboration(record) {
  $('aiSave').onclick = async () => {
   const text = $('aiResult').value;
   if (!text.trim()) { status('请粘贴并核对回复后再保存。'); return; }
+  const activeFocus = focus;
+  if (activeFocus && !sameJSON(activeFocus.selection, readSelection())) {
+   status('方向或交接材料已改变。请还原选择，或重新生成深入提示词后再采用回复。');
+   return;
+  }
   const entry = {text, savedAt: new Date().toISOString()};
   if (mode !== 'article') entry.id = uid();
   const pending = record.planningTopic;
@@ -296,28 +339,32 @@ function showCollaboration(record) {
   }
   if (await saveCollaboration(row => {
    if (mode === 'topic' && !sameJSON(row.planningTopic, pending)) return null;
-   const updated = {...row, [config.history]: [...(row[config.history] || []), entry]};
+   const updated = activeFocus
+    ? withCreativeSelection(row, {...activeFocus.selection, notes: text}, activeFocus.expected)
+    : {...row};
+   if (!updated) return null;
+   updated[config.history] = [...(updated[config.history] || []), entry];
    if (mode === 'topic') delete updated.planningTopic;
    return updated;
   })) {
    $('aiResult').value = '';
    loadedTopic = undefined;
-   if (mode === 'topic') {
-    $('aiPromptLabel').classList.add('hidden');
-    $('aiCopy').classList.add('hidden');
+   if (activeFocus) {
+    $('aiNotes').value = text;
+    setFocus(undefined);
    }
    if (mode === 'article') {
     $('aiExcerpt').value = '';
     $('aiQuestion').value = '';
-    $('aiPrompt').value = '';
-    $('aiPromptLabel').classList.add('hidden');
-    $('aiCopy').classList.add('hidden');
    }
+   if (activeFocus || mode !== 'idea') hidePrompt();
    record = records.find(row => row.id === editingId);
    renderHistory(record);
    renderPlanningBasis();
-   status('已新增一条' + config.result + '，历史记录已保留。');
-  } else status('保存失败，输入仍在。请确认条目仍属于当前账号。');
+   status(activeFocus ? '已保存并采用本次成果。可直接从选定方向创建选题。' :
+    '已新增一条' + config.result + '，历史记录已保留。');
+  } else status(activeFocus ? '保存失败，全部输入仍在。请确认方向或来源是否已在另一标签页修改。' :
+   '保存失败，输入仍在。请确认条目仍属于当前账号。');
  };
  if (mode !== 'idea') return;
  const adopted = adoptedCreative(record);
@@ -344,35 +391,23 @@ function showCollaboration(record) {
   status('已将所选文字带入交接要点。');
  };
  $('aiFocus').onclick = () => {
-  if (!$('aiDirection').value.trim()) { status('请先填写想深入的方向。'); return; }
-  focused = true;
-  renderPrompt();
-  $('aiPromptLabel').classList.remove('hidden');
-  $('aiCopy').classList.remove('hidden');
-  status('请核对聚焦提示词，再复制。');
+  const selection = readSelection();
+  if (!selection.selectedDirection) { status('请先填写想深入的方向。'); return; }
+  setFocus({selection, expected: adoptedCreative(record)});
+  revealPrompt();
+  status('请核对深入提示词。贴回交接卡后，可一次保存并采用。');
  };
  const persistDirection = async () => {
-  const selectedDirection = $('aiDirection').value.trim();
-  const notes = $('aiNotes').value.trim();
-  const index = $('aiDiscussion').value;
-  if (!selectedDirection && (notes || index !== '')) {
+  const selection = readSelection();
+  if (!selection.selectedDirection && (selection.notes || selection.index !== '')) {
    status('请填写选定方向，或清除讨论选择与交接要点。'); return false;
   }
-  const source = index === '' ? null : record.creativeDiscussions?.[Number(index)];
   const expected = adoptedCreative(record);
-  if (await saveCollaboration(row => {
-   if (!sameJSON(adoptedCreative(row), expected)) return null;
-   const history = row.creativeDiscussions || [];
-   if (index !== '' && (!source || !sameJSON(history[Number(index)], source))) return null;
-   const entry = source && {...source, id: source.id || uid()};
-   const updated = {...row, creativeSelection: {selectedDirection, notes, ...(entry ? {discussionId: entry.id} : {})}};
-   if (entry && !source.id) updated.creativeDiscussions = history.map((old, i) => i === Number(index) ? entry : old);
-   delete updated.selectedDirection;
-   return updated;
-  })) {
+  if (await saveCollaboration(row => withCreativeSelection(row, selection, expected))) {
    record = records.find(row => row.id === editingId);
    renderHistory(record);
-   status(selectedDirection ? '已保存选定方向。' : '已清除选定方向。');
+   if (focus) setFocus({...focus, expected: adoptedCreative(record)});
+   status(selection.selectedDirection ? '已保存选定方向。' : '已清除选定方向。');
    return true;
   }
   status('方向保存失败，输入仍在。若另一标签页已修改方向，请核对后再试。');
@@ -394,7 +429,7 @@ function creativeSelectionDirty(record) {
  const index = $('aiDiscussion').value;
  const discussion = index === '' ? null : record?.creativeDiscussions?.[Number(index)];
  return $('aiDirection').value.trim() !== adopted.selectedDirection ||
-  $('aiNotes').value.trim() !== adopted.notes ||
+  $('aiNotes').value.trim() !== adopted.notes.trim() ||
   (discussion ? !discussion.id || discussion.id !== adopted.discussionId : !!adopted.discussionId);
 }
 

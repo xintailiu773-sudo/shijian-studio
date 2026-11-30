@@ -70,4 +70,9 @@ test('the application and the planning templates use the same A–L outline', ()
   assert.deepEqual([...app.matchAll(/^([A-L])\. /gm)].map(match => match[1]), order);
   assert.deepEqual([...skill.matchAll(/^\| ([A-L])\. /gm)].map(match => match[1]), order);
   assert.deepEqual([...handbook.split('策划时按 A–L 交付。')[1].matchAll(/^([A-L])\. /gm)].map(match => match[1]), order);
+  for (const guide of [app, skill, handbook.split('策划时按 A–L 交付。')[1]]) {
+    assert.match(guide, /3–5 个有效部分/);
+    assert.match(guide, /最多 3 个标题方向/);
+    assert.match(guide, /最多 2 种开头构思/);
+  }
 });

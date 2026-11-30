@@ -823,8 +823,11 @@ class EditorRegression(unittest.TestCase):
         self.el("#aiGenerate").click()
         expect(self.el("#aiPrompt")).to_be_visible()
         prompt = self.el("#aiPrompt").input_value()
-        for text in (private, title, "保留原始灵感", "5–7", "潜在风险", "2–3", "平庸", "等待作者选择"):
+        for text in (private, title, "保留它的真实意思", "最多给出 3 个真正不同的方向",
+                     "不足 3 个不凑数", "只推荐最值得发展的一个", "独特观察", "已知事实、推断和待核实内容",
+                     "等作者选择", "不在结尾添加探索问题清单"):
             self.assertIn(text, prompt)
+        self.assertNotRegex(prompt, r"5[–～-]7|推荐 2[–～-]3")
         expect(self.el("#aiPrompt")).to_have_attribute("readonly", "")
         self.el('[data-share="idea"]').uncheck()
         self.assertNotIn(private, self.el("#aiPrompt").input_value())
@@ -891,7 +894,8 @@ class EditorRegression(unittest.TestCase):
         expect(self.el("#aiPrompt")).to_be_visible()
         prompt = self.el("#aiPrompt").input_value()
         for text in (private, title, direction, first, "虚构选题描述", "A. 选题名称", "B. 文章核心问题",
-                     "F. 结构及各部分目的", "3–5 个标题方向", "2–3 种开头构思", "K. 待核实资料",
+                     "3–5 个有效部分", "最多 3 个标题方向", "最多 2 种开头构思",
+                     "不复述上游灵感和发散材料", "标记支撑不足的观点", "K. 待核实资料",
                      "L. 写作注意事项"):
             self.assertIn(text, prompt)
         self.assertNotIn(second, prompt)
@@ -930,6 +934,112 @@ class EditorRegression(unittest.TestCase):
         self.assertNotIn("planningTopic", topic)
         self.assertEqual(topic["planningBriefs"][0]["topicSnapshot"]["angle"], "虚构选题描述：观察谁先伸手")
         expect(self.el("#aiHistory summary").nth(1)).to_contain_text("当前采用")
+
+    def test_focus_reply_is_adopted_atomically_and_handed_off_with_original_source(self):
+        self.start()
+        self.create_record("ideas", {"title": "虚构的等候", "body": "门合上前有人叫住我。"})
+        idea_id = self.snapshot()["records"][0]["id"]
+        self.collaboration_editor("ideas", idea_id)
+        self.collaboration_save("虚构发散：从第二次停顿写等待。")
+        self.collaboration_save("另一轮虚构发散：比较不同门铃声。")
+        before = self.snapshot()
+        first = before["records"][0]["creativeDiscussions"][0]
+
+        self.el("#aiDiscussion").select_option("0")
+        direction = "等待时的第二次停顿"
+        self.el("#aiDirection").fill(direction)
+        self.el("#aiNotes").fill("这一轮先观察响声和动作。")
+        self.el("#aiFocus").click()
+        expect(self.el("#aiSave")).to_have_text("保存并采用本次成果")
+        prompt = self.el("#aiPrompt").input_value()
+        for text in ("一次只交付一张", "500 字以内", "选题交接卡", "三步推进思路",
+                     "需要作者补充或核实的材料", "主要表达风险", "不要重新发散、连续追问或代写文章"):
+            self.assertIn(text, prompt)
+        self.assertNotIn("最多给出 3 个真正不同的方向", prompt)
+        self.assertNotIn("比较不同门铃声", prompt)
+
+        reply = "\n核心问题：第二次停顿何时发生？\n三步：写响声；写停步；回看两人的动作。\n"
+        self.el("#aiResult").fill(reply)
+        self.page.evaluate("""() => {
+            window.failFocusSave = true;
+            const put = IDBObjectStore.prototype.put;
+            IDBObjectStore.prototype.put = function(row) {
+                const write = put.call(this, row);
+                if (window.failFocusSave && this.name === 'records' && row.creativeSelection) {
+                    write.addEventListener('success', () => this.transaction.abort(), {once: true});
+                }
+                return write;
+            };
+        }""")
+        self.el("#aiSave").click()
+        expect(self.el("#aiStatus")).to_contain_text("全部输入仍在")
+        expect(self.el("#aiResult")).to_have_value(reply)
+        expect(self.el("#aiNotes")).to_have_value("这一轮先观察响声和动作。")
+        expect(self.el("#aiDirection")).to_have_value(direction)
+        expect(self.el("#aiDiscussion")).to_have_value("0")
+        expect(self.el("#aiSave")).to_have_text("保存并采用本次成果")
+        self.assertEqual(self.snapshot(), before)
+
+        self.page.evaluate("window.failFocusSave = false")
+        self.el("#aiSave").click()
+        expect(self.el("#aiStatus")).to_contain_text("已保存并采用本次成果")
+        expect(self.el("#aiNotes")).to_have_value(reply)
+        expect(self.el("#aiResult")).to_have_value("")
+        expect(self.el("#aiSave")).to_have_text("保存为新记录")
+        selected = self.snapshot()["records"][0]
+        selection = {"selectedDirection": direction, "discussionId": first["id"], "notes": reply}
+        self.assertEqual(selected["creativeSelection"], selection)
+        self.assertEqual(selected["creativeDiscussions"][:2], before["records"][0]["creativeDiscussions"])
+        self.assertEqual(len(selected["creativeDiscussions"]), 3)
+        self.assertEqual(selected["creativeDiscussions"][-1]["text"], reply)
+        self.assertNotEqual(selected["creativeDiscussions"][-1]["id"], first["id"])
+
+        self.el("#aiCreateTopic").click()
+        expect(self.field("title")).to_have_value(direction)
+        draft = self.snapshot()["drafts"][0]
+        self.assertEqual(draft["creativeSource"]["discussionId"], first["id"])
+        self.assertEqual(draft["creativeSource"]["notes"], reply)
+        self.close_draft()
+        self.page.reload()
+        self.collaboration_editor("ideas", idea_id)
+        expect(self.el("#aiNotes")).to_have_value(reply)
+        expect(self.el("#aiDirection")).to_have_value(direction)
+        expect(self.el("#aiDiscussion")).to_have_value("0")
+        self.collaboration_save("保存普通虚构讨论，继续保留当前采用项。")
+        self.assertEqual(self.snapshot()["records"][0]["creativeSelection"], selection)
+
+    def test_focus_adoption_supports_manual_direction_and_legacy_discussion(self):
+        self.start()
+        for linked in (False, True):
+            with self.subTest(linked=linked):
+                idea_id = "legacy-linked" if linked else "legacy-manual"
+                legacy = {
+                    "id": idea_id, "accountId": "default", "type": "idea",
+                    "title": "虚构旧灵感", "selectedDirection": "由作者给出的方向",
+                    "creativeDiscussions": [{"text": "既有虚构回复", "savedAt": "2026-01-01T00:00:00Z"}],
+                }
+                self.page.evaluate("row => writeStores([STORE], tx => tx.objectStore(STORE).add(row))", legacy)
+                self.page.reload()
+                self.collaboration_editor("ideas", idea_id)
+                expect(self.el("#aiDirection")).to_have_value(legacy["selectedDirection"])
+                if linked:
+                    self.el("#aiDiscussion").select_option("0")
+                self.el("#aiFocus").click()
+                self.el("#aiResult").fill("虚构交接卡：从同一次停顿开场。")
+                self.el("#aiSave").click()
+                expect(self.el("#aiStatus")).to_contain_text("已保存并采用本次成果")
+                idea = next(row for row in self.snapshot()["records"] if row["id"] == idea_id)
+                self.assertEqual(idea["creativeSelection"]["selectedDirection"], legacy["selectedDirection"])
+                self.assertEqual(idea["creativeSelection"]["notes"], "虚构交接卡：从同一次停顿开场。")
+                self.assertEqual(idea["creativeDiscussions"][0]["text"], legacy["creativeDiscussions"][0]["text"])
+                self.assertEqual(len(idea["creativeDiscussions"]), 2)
+                if linked:
+                    self.assertEqual(idea["creativeSelection"]["discussionId"], idea["creativeDiscussions"][0]["id"])
+                    self.assertNotEqual(idea["creativeSelection"]["discussionId"], idea["creativeDiscussions"][1]["id"])
+                else:
+                    self.assertNotIn("discussionId", idea["creativeSelection"])
+                    self.assertNotIn("id", idea["creativeDiscussions"][0])
+                self.close_draft()
 
     def test_manual_direction_resumes_handoff_without_replacing_another_draft(self):
         self.start()
